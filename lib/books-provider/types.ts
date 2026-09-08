@@ -14,6 +14,6 @@ export interface BookSearchResult {
 }
 
 export interface BooksProvider {
-  search(query: string): Promise<BookSearchResult[]>;
+  search(query: string, lang?: string): Promise<BookSearchResult[]>;
   getByIsbn(isbn: string): Promise<BookSearchResult | null>;
 }

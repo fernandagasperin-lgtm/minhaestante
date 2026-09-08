@@ -37,8 +37,11 @@ function toResult(volume: GoogleVolume): BookSearchResult {
 }
 
 export const googleBooksProvider: BooksProvider = {
-  async search(query) {
-    const url = `${BASE_URL}?q=${encodeURIComponent(query)}&maxResults=20`;
+  async search(query, lang) {
+    // langRestrict filtra por idioma na API do Google Books
+    const params = new URLSearchParams({ q: query, maxResults: '20' });
+    if (lang) params.set('langRestrict', lang);
+    const url = `${BASE_URL}?${params}`;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Google Books search failed: ${res.status}`);
     const json = await res.json();

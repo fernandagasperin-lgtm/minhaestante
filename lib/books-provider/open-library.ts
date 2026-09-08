@@ -14,6 +14,7 @@ interface OpenLibraryDoc {
   isbn?: string[];
   cover_i?: number;
   number_of_pages_median?: number;
+  language?: string[];  // ex: ["por", "eng"] — idiomas das edições deste work
 }
 
 function pickIsbn(candidates: string[] | undefined): string | null {
@@ -22,8 +23,19 @@ function pickIsbn(candidates: string[] | undefined): string | null {
   return isbn13 ?? candidates[0];
 }
 
+// Mapa de código ISO 639-1 → códigos OL (3 letras)
+const LANG_TO_OL: Record<string, string[]> = {
+  pt: ['por'],
+  en: ['eng'],
+  es: ['spa'],
+  fr: ['fre', 'fra'],
+  it: ['ita'],
+  de: ['ger', 'deu'],
+  ja: ['jpn'],
+  zh: ['chi', 'zho'],
+};
+
 function toResult(doc: OpenLibraryDoc): BookSearchResult {
-  // doc.key nos resultados de busca é sempre "/works/OL12345W"
   const olWorkId = doc.key?.startsWith('/works/') ? doc.key.replace('/works/', '') : null;
   return {
     source: 'open_library',
@@ -40,13 +52,29 @@ function toResult(doc: OpenLibraryDoc): BookSearchResult {
   };
 }
 
+/** Reordena resultados colocando o idioma preferido primeiro sem suprimir outros. */
+function prioritizeByLang(docs: OpenLibraryDoc[], lang: string): OpenLibraryDoc[] {
+  const preferred = LANG_TO_OL[lang] ?? [];
+  if (preferred.length === 0) return docs;
+  const hits = docs.filter((d) => d.language?.some((l) => preferred.includes(l)));
+  const rest = docs.filter((d) => !d.language?.some((l) => preferred.includes(l)));
+  return [...hits, ...rest];
+}
+
 export const openLibraryProvider: BooksProvider = {
-  async search(query) {
-    const url = `${SEARCH_URL}?q=${encodeURIComponent(query)}&limit=20`;
+  async search(query, lang) {
+    // Pedimos 40 resultados para ter material suficiente para reordenar por idioma
+    const params = new URLSearchParams({
+      q: query,
+      limit: lang ? '40' : '20',
+      fields: 'key,title,author_name,first_publish_year,publisher,isbn,cover_i,number_of_pages_median,language',
+    });
+    const url = `${SEARCH_URL}?${params}`;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Open Library search failed: ${res.status}`);
     const json = await res.json();
-    const docs: OpenLibraryDoc[] = json.docs ?? [];
+    let docs: OpenLibraryDoc[] = json.docs ?? [];
+    if (lang) docs = prioritizeByLang(docs, lang).slice(0, 20);
     return docs.map(toResult);
   },
 
