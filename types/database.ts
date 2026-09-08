@@ -20,6 +20,7 @@ export interface Work {
   primary_author: string;
   description: string | null;
   ol_work_id: string | null;       // "OL12345W" — âncora canônica Open Library
+  wikidata_id: string | null;      // "Q480" — segunda âncora (Wikidata)
   match_key: string | null;        // "titulo_normalizado::sobrenome" — fallback fuzzy
   ol_description: string | null;
   first_published_year: number | null;
