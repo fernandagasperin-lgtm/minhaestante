@@ -37,6 +37,9 @@ export const MOCK_EDITIONS = {
     page_count: 574,
     source: 'open_library' as const,
     source_id: 'OL82174W',
+    language: 'pt',
+    ol_edition_id: 'OL82174W',
+    google_books_id: null,
     created_at: '2024-01-01T00:00:00.000Z',
   },
   klara: {
@@ -51,6 +54,9 @@ export const MOCK_EDITIONS = {
     page_count: 320,
     source: 'open_library' as const,
     source_id: 'OL21259649W',
+    language: 'pt',
+    ol_edition_id: 'OL21259649W',
+    google_books_id: null,
     created_at: '2024-01-01T00:00:00.000Z',
   },
   secret: {
@@ -65,6 +71,9 @@ export const MOCK_EDITIONS = {
     page_count: 608,
     source: 'open_library' as const,
     source_id: 'OL40258W',
+    language: 'pt',
+    ol_edition_id: 'OL40258W',
+    google_books_id: null,
     created_at: '2024-01-01T00:00:00.000Z',
   },
   tomorrow: {
@@ -79,6 +88,9 @@ export const MOCK_EDITIONS = {
     page_count: 401,
     source: 'open_library' as const,
     source_id: 'OL37069497W',
+    language: 'en',
+    ol_edition_id: 'OL37069497W',
+    google_books_id: null,
     created_at: '2024-01-01T00:00:00.000Z',
   },
 };

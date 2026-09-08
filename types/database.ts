@@ -19,6 +19,11 @@ export interface Work {
   title: string;
   primary_author: string;
   description: string | null;
+  ol_work_id: string | null;       // "OL12345W" — âncora canônica Open Library
+  match_key: string | null;        // "titulo_normalizado::sobrenome" — fallback fuzzy
+  ol_description: string | null;
+  first_published_year: number | null;
+  cover_url: string | null;
   created_at: string;
 }
 
@@ -32,8 +37,11 @@ export interface Edition {
   published_date: string | null;
   cover_url: string | null;
   page_count: number | null;
+  language: string | null;         // "pt", "en", "it", "fr", …
   source: 'google_books' | 'open_library' | 'manual';
   source_id: string | null;
+  ol_edition_id: string | null;    // "OL123M"
+  google_books_id: string | null;  // "zyTCAlFPjgYC"
   created_at: string;
 }
 

@@ -323,6 +323,14 @@ export default function BookDetail() {
             ))}
           </View>
         )}
+        {/* Fotografar página */}
+        <Pressable
+          onPress={() => router.push('/scan/page' as any)}
+          style={[styles.rowCard, { backgroundColor: theme.surface, borderColor: theme.border }, shadows.sm]}
+        >
+          <Text variant="caption" muted>📷 Fotografar página e extrair texto</Text>
+          <Ionicons name="arrow-forward" size={14} color={theme.textMuted} />
+        </Pressable>
       </ScrollView>
 
       {/* Modal: selecionar estante */}

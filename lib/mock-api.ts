@@ -5,6 +5,7 @@
 
 import type { BookSearchResult } from './books-provider';
 import type { Opinion, UserBook, Visibility } from '@/types/database';
+import { resolveWorkMock, makeMatchKey } from './work-resolver';
 import {
   MOCK_USER_BOOKS,
   MOCK_ACTIVITY,
@@ -28,9 +29,28 @@ function delay(ms = 300) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
+// Mapa em memória: chave de edição → id mock
+const mockEditions = new Map<string, string>();
+
 export async function findOrCreateEdition(result: BookSearchResult): Promise<string> {
   await delay(200);
-  return `mock-edition-${Date.now()}`;
+
+  // Chave de dedup: isbn ou match_key
+  const editionKey = result.isbn ?? makeMatchKey(result.title, result.author);
+  const existing = mockEditions.get(editionKey);
+  if (existing) return existing;
+
+  // Resolver o work (agrupa edições do mesmo livro)
+  await resolveWorkMock({
+    title: result.title,
+    author: result.author,
+    isbn: result.isbn,
+    description: result.description,
+  });
+
+  const id = `mock-edition-${Date.now()}`;
+  mockEditions.set(editionKey, id);
+  return id;
 }
 
 export async function getEditionByIsbn(isbn: string) {

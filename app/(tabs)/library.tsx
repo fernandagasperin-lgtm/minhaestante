@@ -244,6 +244,7 @@ export default function Library() {
         />
       ) : (
         <FlatList
+          key={`grid-${filter}`}
           style={{ flex: 1 }}
           data={displayBooks}
           keyExtractor={(item) => item.id}

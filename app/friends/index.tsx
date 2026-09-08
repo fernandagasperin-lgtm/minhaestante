@@ -119,7 +119,7 @@ export default function FriendsScreen() {
             </Text>
           </View>
           <Pressable
-            onPress={() => router.push('/groups/index')}
+            onPress={() => router.push('/groups/index' as any)}
             style={[styles.groupsBtn, { backgroundColor: theme.surface, borderColor: theme.border }, shadows.sm]}
           >
             <Text variant="caption" weight="semibold">Grupos 📖</Text>

@@ -1,8 +1,10 @@
 import { supabase } from './supabase';
 import type { BookSearchResult } from './books-provider';
 import type { Opinion, Shelf, UserBook, Visibility } from '@/types/database';
+import { resolveWork, fetchOLByIsbn } from './work-resolver';
 
 export async function findOrCreateEdition(result: BookSearchResult): Promise<string> {
+  // ── Passo 1: checar se edição já existe pelo ISBN ou google_books_id ──
   if (result.isbn) {
     const { data: existing } = await supabase
       .from('editions')
@@ -10,75 +12,85 @@ export async function findOrCreateEdition(result: BookSearchResult): Promise<str
       .eq('isbn', result.isbn)
       .maybeSingle();
     if (existing) return existing.id;
-  } else {
+  }
+
+  if (result.source === 'google_books' && result.sourceId) {
     const { data: existing } = await supabase
       .from('editions')
       .select('id')
-      .ilike('title', result.title)
-      .ilike('author', result.author)
-      .is('isbn', null)
+      .eq('google_books_id', result.sourceId)
       .maybeSingle();
     if (existing) return existing.id;
   }
 
-  const { data: work, error: workError } = await supabase
-    .from('works')
-    .insert({ title: result.title, primary_author: result.author, description: result.description })
-    .select('id')
-    .single();
-  if (workError) throw workError;
+  if (result.source === 'open_library' && result.sourceId) {
+    const { data: existing } = await supabase
+      .from('editions')
+      .select('id')
+      .eq('ol_edition_id', result.sourceId)
+      .maybeSingle();
+    if (existing) return existing.id;
+  }
+
+  // ── Passo 2: buscar dados adicionais da Open Library (para ol_work_id) ──
+  let olEditionData: Awaited<ReturnType<typeof fetchOLByIsbn>> = null;
+  let language: string | null = null;
 
   if (result.isbn) {
-    const { data: edition, error: editionError } = await supabase
+    olEditionData = await fetchOLByIsbn(result.isbn);
+    language = olEditionData?.language ?? null;
+  }
+
+  // ── Passo 3: resolver o Work (cria ou reutiliza pelo ol_work_id / match_key) ──
+  const workResult = await resolveWork({
+    title: result.title,
+    author: result.author,
+    isbn: result.isbn,
+    description: result.description,
+    olWorkIdHint: olEditionData?.olWorkId ?? null,
+    googleBooksId: result.source === 'google_books' ? result.sourceId : null,
+  });
+
+  // ── Passo 4: inserir a edição vinculada ao work ──
+  const editionPayload = {
+    work_id: workResult.workId,
+    isbn: result.isbn ?? null,
+    title: result.title,
+    author: result.author,
+    publisher: result.publisher ?? null,
+    published_date: result.publishedDate ?? null,
+    cover_url: result.coverUrl ?? olEditionData?.coverUrl ?? null,
+    page_count: result.pageCount ?? olEditionData?.pageCount ?? null,
+    source: result.source,
+    source_id: result.sourceId ?? null,
+    language,
+    ol_edition_id: olEditionData?.olEditionId ?? (result.source === 'open_library' ? result.sourceId : null),
+    google_books_id: result.source === 'google_books' ? result.sourceId : null,
+  };
+
+  if (result.isbn) {
+    const { data: edition } = await supabase
       .from('editions')
-      .upsert(
-        {
-          work_id: work.id,
-          isbn: result.isbn,
-          title: result.title,
-          author: result.author,
-          publisher: result.publisher,
-          published_date: result.publishedDate,
-          cover_url: result.coverUrl,
-          page_count: result.pageCount,
-          source: result.source,
-          source_id: result.sourceId,
-        },
-        { onConflict: 'isbn', ignoreDuplicates: true }
-      )
+      .upsert(editionPayload, { onConflict: 'isbn', ignoreDuplicates: true })
       .select('id')
       .maybeSingle();
-
-    if (editionError) throw editionError;
     if (edition) return edition.id;
 
-    const { data: winner, error: winnerError } = await supabase
+    // Corrida de upsert: buscar o vencedor
+    const { data: winner } = await supabase
       .from('editions')
       .select('id')
       .eq('isbn', result.isbn)
       .single();
-    if (winnerError) throw winnerError;
-    return winner.id;
+    return winner!.id;
   }
 
-  const { data: edition, error: editionError } = await supabase
+  const { data: edition, error } = await supabase
     .from('editions')
-    .insert({
-      work_id: work.id,
-      isbn: null,
-      title: result.title,
-      author: result.author,
-      publisher: result.publisher,
-      published_date: result.publishedDate,
-      cover_url: result.coverUrl,
-      page_count: result.pageCount,
-      source: result.source,
-      source_id: result.sourceId,
-    })
+    .insert(editionPayload)
     .select('id')
     .single();
-  if (editionError) throw editionError;
-
+  if (error) throw error;
   return edition.id;
 }
 

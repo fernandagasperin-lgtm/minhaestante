@@ -76,7 +76,7 @@ export default function Profile() {
 
         {/* Friends card */}
         <Pressable
-          onPress={() => router.push('/friends/index')}
+          onPress={() => router.push('/friends')}
           style={[styles.card, styles.friendsCard, { backgroundColor: theme.surface, borderColor: theme.border }, shadows.sm]}
         >
           <View style={{ flex: 1 }}>
@@ -110,41 +110,21 @@ export default function Profile() {
           </View>
         )}
 
-        {/* Importar biblioteca */}
-        <Pressable
-          onPress={() => router.push('/import/index')}
-          style={[styles.card, styles.friendsCard, { backgroundColor: theme.surface, borderColor: theme.border, marginBottom: spacing.md }, shadows.sm]}
-        >
-          <View style={{ flex: 1 }}>
-            <Text variant="label" muted style={{ marginBottom: 4 }}>Importar do Goodreads</Text>
-            <Text variant="small" weight="semibold">Importar biblioteca via CSV</Text>
-          </View>
-          <Text variant="small" muted style={{ marginLeft: spacing.sm }}>›</Text>
-        </Pressable>
-
-        {/* Escanear estante */}
-        <Pressable
-          onPress={() => router.push('/scan/shelf' as any)}
-          style={[styles.card, styles.friendsCard, { backgroundColor: theme.surface, borderColor: theme.border, marginBottom: spacing.md }, shadows.sm]}
-        >
-          <View style={{ flex: 1 }}>
-            <Text variant="label" muted style={{ marginBottom: 4 }}>Escanear estante por foto</Text>
-            <Text variant="small" weight="semibold">IA reconhece livros na foto</Text>
-          </View>
-          <Text variant="small" muted style={{ marginLeft: spacing.sm }}>›</Text>
-        </Pressable>
-
-        {/* Fotografar página */}
-        <Pressable
-          onPress={() => router.push('/scan/page' as any)}
-          style={[styles.card, styles.friendsCard, { backgroundColor: theme.surface, borderColor: theme.border, marginBottom: spacing.md }, shadows.sm]}
-        >
-          <View style={{ flex: 1 }}>
-            <Text variant="label" muted style={{ marginBottom: 4 }}>Fotografar página + OCR</Text>
-            <Text variant="small" weight="semibold">Extrair texto de página via IA</Text>
-          </View>
-          <Text variant="small" muted style={{ marginLeft: spacing.sm }}>›</Text>
-        </Pressable>
+        {/* Ferramentas */}
+        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, marginBottom: spacing.md }, shadows.sm]}>
+          <Text variant="label" muted style={{ marginBottom: spacing.sm }}>Ferramentas</Text>
+          <Pressable onPress={() => router.push('/import/index' as any)} style={styles.toolRow}>
+            <Text style={{ fontSize: 16 }}>📂</Text>
+            <Text variant="small" style={{ flex: 1 }}>Importar do Goodreads (CSV)</Text>
+            <Text variant="caption" muted>›</Text>
+          </Pressable>
+          <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.border, marginVertical: spacing.xs }} />
+          <Pressable onPress={() => router.push('/scan/shelf' as any)} style={styles.toolRow}>
+            <Text style={{ fontSize: 16 }}>📸</Text>
+            <Text variant="small" style={{ flex: 1 }}>Escanear estante por foto</Text>
+            <Text variant="caption" muted>›</Text>
+          </Pressable>
+        </View>
 
         {/* Compartilhar biblioteca */}
         <Pressable
@@ -229,6 +209,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  toolRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
   },
   badgeItem: {
     width: 80,

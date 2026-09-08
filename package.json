@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@babel/plugin-transform-shorthand-properties": "^8.0.1",
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.112.3",
@@ -10,6 +11,7 @@
     "expo": "~57.0.12",
     "expo-constants": "~57.0.10",
     "expo-document-picker": "~57.0.1",
+    "expo-image-picker": "^57.0.16",
     "expo-linking": "~57.0.5",
     "expo-router": "~57.0.12",
     "expo-secure-store": "~57.0.1",
