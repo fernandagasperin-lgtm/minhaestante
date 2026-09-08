@@ -9,17 +9,19 @@ import { BookCover } from '@/components/BookCover';
 import { useTheme } from '@/lib/use-theme';
 import { radius, shadows, spacing } from '@/lib/theme';
 import { searchBooks, type BookSearchResult } from '@/lib/books-provider';
+import { usePreferredLang } from '@/lib/use-preferred-lang';
 
 const TAB_BAR_HEIGHT = 96;
 
 export default function Search() {
   const theme = useTheme();
+  const { lang, option } = usePreferredLang();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<BookSearchResult[]>([]);
   const inputRef = useRef<TextInput>(null);
 
   const searchMutation = useMutation({
-    mutationFn: (q: string) => searchBooks(q),
+    mutationFn: (q: string) => searchBooks(q, lang),
     onSuccess: setResults,
   });
 
@@ -34,9 +36,18 @@ export default function Search() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top']}>
       <View style={{ paddingHorizontal: spacing.lg }}>
-        <Text variant="display" weight="bold" style={{ marginTop: spacing.lg, marginBottom: spacing.md, letterSpacing: -0.5 }}>
-          Buscar
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: spacing.lg, marginBottom: spacing.md, gap: spacing.sm }}>
+          <Text variant="display" weight="bold" style={{ letterSpacing: -0.5, flex: 1 }}>
+            Buscar
+          </Text>
+          <Pressable
+            onPress={() => router.push('/(tabs)/profile')}
+            style={[styles.langBadge, { backgroundColor: theme.accentBg, borderColor: theme.border }]}
+          >
+            <Text style={{ fontSize: 13 }}>{option.flag}</Text>
+            <Text variant="caption" muted>{option.label}</Text>
+          </Pressable>
+        </View>
 
         {/* Search input */}
         <View style={[styles.inputWrap, { backgroundColor: theme.surface, borderColor: theme.border }, shadows.sm]}>
@@ -145,6 +156,15 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   clearBtn: { padding: 4 },
+  langBadge: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+    borderWidth: 1,
+  },
   row: {
     flexDirection: 'row',
     gap: spacing.md,

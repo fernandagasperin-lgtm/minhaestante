@@ -1,4 +1,5 @@
-import { View, StyleSheet, Pressable, Share } from 'react-native';
+import { ScrollView, StyleSheet, Pressable, Share } from 'react-native';
+import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -10,6 +11,7 @@ import { radius, shadows, spacing } from '@/lib/theme';
 import { supabase } from '@/lib/supabase';
 import { getFriends, getUserBadges } from '@/lib/api';
 import { BADGE_DEFINITIONS } from '@/lib/badges';
+import { usePreferredLang, LANG_OPTIONS } from '@/lib/use-preferred-lang';
 
 const TAB_BAR_HEIGHT = 96;
 
@@ -45,6 +47,8 @@ export default function Profile() {
     queryFn: () => getUserBadges(userId),
   });
 
+  const { lang, setLang } = usePreferredLang();
+
   const displayName = profile?.display_name ?? session?.user.email ?? 'Leitor';
   const initial = displayName[0]?.toUpperCase() ?? '?';
   const acceptedCount = friends.filter((f) => f.status === 'accepted').length;
@@ -52,7 +56,7 @@ export default function Profile() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top']}>
-      <View style={styles.container}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         <Text variant="display" weight="bold" style={{ marginTop: spacing.lg, marginBottom: spacing.xl, letterSpacing: -0.5 }}>
           Eu
         </Text>
@@ -141,6 +145,41 @@ export default function Profile() {
           <Text variant="small" muted style={{ marginLeft: spacing.sm }}>›</Text>
         </Pressable>
 
+        {/* Idioma preferencial de busca */}
+        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, marginBottom: spacing.md }, shadows.sm]}>
+          <Text variant="label" muted style={{ marginBottom: spacing.sm }}>Idioma de leitura</Text>
+          <Text variant="caption" muted style={{ marginBottom: spacing.md }}>
+            Priorizamos livros neste idioma nas buscas.
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+            {LANG_OPTIONS.map((opt) => {
+              const active = lang === opt.code;
+              return (
+                <Pressable
+                  key={opt.code}
+                  onPress={() => setLang(opt.code)}
+                  style={[
+                    styles.langChip,
+                    {
+                      backgroundColor: active ? theme.accent : theme.accentBg,
+                      borderColor: active ? theme.accent : theme.border,
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 14 }}>{opt.flag}</Text>
+                  <Text
+                    variant="caption"
+                    weight={active ? 'semibold' : 'regular'}
+                    style={{ color: active ? '#FFF' : theme.text }}
+                  >
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
         {/* Privacy card */}
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }, shadows.sm]}>
           <Text variant="label" muted style={{ marginBottom: spacing.md }}>
@@ -156,23 +195,21 @@ export default function Profile() {
           </View>
         </View>
 
-        <View style={{ flex: 1 }} />
-
         <Button
           label="Sair"
           variant="secondary"
           onPress={() => supabase.auth.signOut()}
-          style={{ marginBottom: TAB_BAR_HEIGHT }}
+          style={{ marginBottom: TAB_BAR_HEIGHT, marginTop: spacing.lg }}
         />
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
     paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg,
   },
   profileRow: {
     flexDirection: 'row',
@@ -222,5 +259,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
     borderRadius: radius.lg,
     alignItems: 'center',
+  },
+  langChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+    borderWidth: 1,
   },
 });
