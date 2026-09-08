@@ -6,7 +6,7 @@ const ISBN_URL = 'https://openlibrary.org/isbn';
 const COVER_URL = 'https://covers.openlibrary.org/b/id';
 
 interface OpenLibraryDoc {
-  key: string;
+  key: string;          // "/works/OL12345W" nos resultados de busca
   title?: string;
   author_name?: string[];
   first_publish_year?: number;
@@ -23,6 +23,8 @@ function pickIsbn(candidates: string[] | undefined): string | null {
 }
 
 function toResult(doc: OpenLibraryDoc): BookSearchResult {
+  // doc.key nos resultados de busca é sempre "/works/OL12345W"
+  const olWorkId = doc.key?.startsWith('/works/') ? doc.key.replace('/works/', '') : null;
   return {
     source: 'open_library',
     sourceId: doc.key,
@@ -34,6 +36,7 @@ function toResult(doc: OpenLibraryDoc): BookSearchResult {
     coverUrl: doc.cover_i ? `${COVER_URL}/${doc.cover_i}-M.jpg` : null,
     pageCount: doc.number_of_pages_median ?? null,
     description: null,
+    olWorkIdHint: olWorkId,
   };
 }
 

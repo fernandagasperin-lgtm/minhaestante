@@ -9,6 +9,8 @@ export interface BookSearchResult {
   coverUrl: string | null;
   pageCount: number | null;
   description: string | null;
+  // ol_work_id já conhecido (ex: resultado direto da OL Search) — evita um round-trip extra
+  olWorkIdHint?: string | null;
 }
 
 export interface BooksProvider {

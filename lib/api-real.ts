@@ -1,7 +1,7 @@
 import { supabase } from './supabase';
 import type { BookSearchResult } from './books-provider';
 import type { Opinion, Shelf, UserBook, Visibility } from '@/types/database';
-import { resolveWork, fetchOLByIsbn } from './work-resolver';
+import { resolveWork, fetchFromAllSources } from './work-resolver';
 
 export async function findOrCreateEdition(result: BookSearchResult): Promise<string> {
   // ── Passo 1: checar se edição já existe pelo ISBN ou google_books_id ──
@@ -32,14 +32,18 @@ export async function findOrCreateEdition(result: BookSearchResult): Promise<str
     if (existing) return existing.id;
   }
 
-  // ── Passo 2: buscar dados adicionais da Open Library (para ol_work_id) ──
-  let olEditionData: Awaited<ReturnType<typeof fetchOLByIsbn>> = null;
-  let language: string | null = null;
+  // ── Passo 2: buscar dados de todas as fontes disponíveis ──
+  // fetchFromAllSources tenta OL → Wikidata → Google Books em cascata.
+  // Se o resultado já vem da OL Search com olWorkIdHint, passamos direto
+  // e evitamos um round-trip extra.
+  const sourceData = await fetchFromAllSources({
+    isbn: result.isbn,
+    title: result.title,
+    author: result.author,
+  });
 
-  if (result.isbn) {
-    olEditionData = await fetchOLByIsbn(result.isbn);
-    language = olEditionData?.language ?? null;
-  }
+  const olWorkIdHint = result.olWorkIdHint ?? sourceData?.olWorkId ?? null;
+  const language = sourceData?.language ?? null;
 
   // ── Passo 3: resolver o Work (cria ou reutiliza pelo ol_work_id / match_key) ──
   const workResult = await resolveWork({
@@ -47,8 +51,8 @@ export async function findOrCreateEdition(result: BookSearchResult): Promise<str
     author: result.author,
     isbn: result.isbn,
     description: result.description,
-    olWorkIdHint: olEditionData?.olWorkId ?? null,
-    googleBooksId: result.source === 'google_books' ? result.sourceId : null,
+    olWorkIdHint,
+    googleBooksId: result.source === 'google_books' ? result.sourceId : (sourceData?.googleBooksId ?? null),
   });
 
   // ── Passo 4: inserir a edição vinculada ao work ──
@@ -59,13 +63,13 @@ export async function findOrCreateEdition(result: BookSearchResult): Promise<str
     author: result.author,
     publisher: result.publisher ?? null,
     published_date: result.publishedDate ?? null,
-    cover_url: result.coverUrl ?? olEditionData?.coverUrl ?? null,
-    page_count: result.pageCount ?? olEditionData?.pageCount ?? null,
+    cover_url: result.coverUrl ?? sourceData?.coverUrl ?? null,
+    page_count: result.pageCount ?? sourceData?.pageCount ?? null,
     source: result.source,
     source_id: result.sourceId ?? null,
     language,
-    ol_edition_id: olEditionData?.olEditionId ?? (result.source === 'open_library' ? result.sourceId : null),
-    google_books_id: result.source === 'google_books' ? result.sourceId : null,
+    ol_edition_id: sourceData?.olEditionId ?? (result.source === 'open_library' ? result.sourceId?.replace('/works/', '') : null),
+    google_books_id: result.source === 'google_books' ? result.sourceId : (sourceData?.googleBooksId ?? null),
   };
 
   if (result.isbn) {

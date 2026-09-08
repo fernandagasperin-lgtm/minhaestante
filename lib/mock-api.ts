@@ -46,6 +46,7 @@ export async function findOrCreateEdition(result: BookSearchResult): Promise<str
     author: result.author,
     isbn: result.isbn,
     description: result.description,
+    olWorkIdHint: result.olWorkIdHint ?? null,
   });
 
   const id = `mock-edition-${Date.now()}`;
