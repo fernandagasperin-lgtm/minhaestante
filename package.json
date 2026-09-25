@@ -2,8 +2,10 @@
   "name": "minha-biblioteca",
   "version": "1.0.0",
   "main": "expo-router/entry",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "dependencies": {
-    "@babel/plugin-transform-shorthand-properties": "^8.0.1",
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.112.3",
@@ -24,7 +26,8 @@
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
     "react-native-url-polyfill": "^4.0.0",
-    "react-native-web": "^0.21.2"
+    "react-native-web": "^0.21.2",
+    "serve": "^14.2.4"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
@@ -34,7 +37,9 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "build:web": "expo export -p web",
+    "start:web": "serve dist -s -l $PORT"
   },
   "private": true
 }

@@ -48,6 +48,34 @@ npx expo start
 
 Abra no Expo Go (QR code), no simulador iOS (`i`) ou emulador Android (`a`). Web também funciona (`w`), com escopo reduzido.
 
+## Deploy no Railway (versão web)
+
+O app é exportado como SPA web (`expo export -p web`) e servido como arquivos estáticos. Configuração já pronta em [`railway.json`](railway.json).
+
+1. Suba o repositório para o GitHub (veja seção abaixo).
+2. No [Railway](https://railway.app), crie um novo projeto → **Deploy from GitHub repo** → selecione este repositório.
+3. Railway detecta o `railway.json` automaticamente (builder Nixpacks, `npm run build:web` no build, `npm run start:web` no start).
+4. Em **Variables**, defina as mesmas chaves do `.env`:
+   - `EXPO_PUBLIC_SUPABASE_URL`
+   - `EXPO_PUBLIC_SUPABASE_ANON_KEY`
+   - `EXPO_PUBLIC_OPENAI_KEY` (opcional, necessário para Escanear estante / Fotografar página)
+   - `EXPO_PUBLIC_MOCK_MODE` (deixe `false` ou remova em produção)
+5. Deploy. Railway injeta `PORT` automaticamente; o `serve` já está configurado para escutar nessa porta (`npm run start:web`).
+6. Gere um domínio público em **Settings → Networking → Generate Domain**.
+
+Cada push na branch conectada dispara um novo deploy automaticamente.
+
+### Publicando no GitHub
+
+Se o repositório ainda não tem remoto configurado:
+
+```bash
+git remote add origin https://github.com/SEU_USUARIO/SEU_REPO.git
+git push -u origin master
+```
+
+(Crie o repositório vazio antes, em github.com/new — sem README/gitignore, para não conflitar com o histórico local.)
+
 ## Estrutura de pastas
 
 ```
