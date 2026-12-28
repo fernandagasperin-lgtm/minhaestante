@@ -23,11 +23,11 @@ O banco de testes local (`dev/server.mjs`) é um Postgres de verdade (PGlite) qu
 
 ## Usar um projeto Supabase
 
-1. Crie um projeto (o plano gratuito basta) e rode, em ordem, os arquivos de `supabase/migrations` no SQL Editor. Eles pressupõem um banco vazio — **não rode no banco da versão antiga**.
+1. Crie um projeto (o plano gratuito basta) e cole `supabase/instalar.sql` (as migrações juntas) no SQL Editor. Ele só roda em banco vazio — **não rode no banco da versão antiga**.
 2. Copie `.env.example` para `.env.local` e preencha a URL e a chave `anon`.
 3. `npm run dev`. Para repetir os testes contra esse projeto: `SUPABASE_URL=... SUPABASE_ANON_KEY=... npm test` (com a confirmação de e-mail desligada no projeto de testes).
 
-Para publicar: `npm run build` gera a pasta `dist`, que é um site estático e cabe em qualquer hospedagem gratuita de arquivos (configure o redirecionamento de todas as rotas para `index.html`).
+Para publicar numa hospedagem gratuita (Cloudflare Pages), siga o passo a passo de [PUBLICAR.md](PUBLICAR.md).
 
 ## Como está organizado
 

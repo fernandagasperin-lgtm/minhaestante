@@ -29,11 +29,13 @@ function check(name, cond, extra) {
 const eq = (name, got, want) => check(name, JSON.stringify(got) === JSON.stringify(want), { got, want });
 
 const run = Date.now().toString(36);
+// Em um Supabase real, use um domínio de e-mail aceito por ele: TEST_EMAIL_DOMAIN=...
+const DOMAIN = process.env.TEST_EMAIL_DOMAIN || 'teste.local';
 const client = () => createClient(URL_, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 async function signUp(name, username, mail = username) {
   const c = client();
   const { data, error } = await c.auth.signUp({
-    email: `${mail}.${run}@teste.local`, password: 'senha-de-teste-123',
+    email: `${mail}.${run}@${DOMAIN}`, password: 'senha-de-teste-123',
     options: { data: { display_name: name, username } },
   });
   if (error) throw new Error(`cadastro de ${name}: ${error.message}`);
@@ -71,6 +73,19 @@ group('2. Acesso sem login e acesso direto às tabelas');
 const anon = client();
 check('anônimo não chama me()', !!(await anon.rpc('me')).error);
 check('anônimo não busca pessoas', !!(await anon.rpc('search_people', { p_q: 'ana' })).error);
+// Pela API (é o que um curioso faria com a chave pública): nenhuma tabela devolve linhas.
+const TABLES = ['profiles', 'follows', 'works', 'editions', 'library_entries', 'conversations', 'messages', 'merge_suggestions'];
+for (const [who, c] of [['usuário logado', davi.c], ['anônimo', anon]]) {
+  let leaked = [];
+  for (const tb of TABLES) {
+    const { data } = await c.from(tb).select('*').limit(1);
+    if (data && data.length) leaked.push(tb);
+  }
+  eq(`${who} não obtém linhas de nenhuma tabela pela API`, leaked, []);
+  const { data: w } = await c.from('profiles').update({ is_admin: true }).eq('id', davi.id).select();
+  check(`${who} não altera perfis pela API`, !w || w.length === 0);
+}
+check('ninguém virou administrador', (await davi.call('me')).is_admin === false);
 if (db) {
   const tables = ['profiles', 'follows', 'works', 'editions', 'library_entries', 'conversations', 'messages', 'merge_suggestions'];
   for (const who of [davi.id, null]) {
@@ -259,6 +274,6 @@ check('e ele some do feed', !(await davi.call('feed')).some((f) => f.person.user
 await ana.call('remove_follower', { p_user: davi.id });
 eq('Ana removeu Davi dos seguidores', (await davi.call('get_profile', { p_username: ana.username })).i_follow, null);
 
-console.log(`\n${passed} verificações passaram, ${failed} falharam.`);
+console.log(`\n${passed} verificações passaram, ${failed} falharam.${db ? '' : `\nContas de teste criadas neste projeto: e-mails terminados em .${run}@${DOMAIN}`}`);
 server?.close();
 process.exit(failed ? 1 : 0);
