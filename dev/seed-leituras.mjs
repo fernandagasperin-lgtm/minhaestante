@@ -44,6 +44,9 @@ const anaLog = mural.find((i) => i.type === 'log' && !i.mine);
 await marina('challenge_react', { p_id: ch, p_target: anaLog.id, p_emoji: 'clap' });
 await marina('challenge_post', { p_id: ch, p_body: 'Que ritmo, Ana!', p_log: anaLog.id });
 await ana('challenge_post', { p_id: ch, p_body: 'Quem topa terminar até domingo?' });
+// Um desafio de meta coletiva, para ver a diferença na interface.
+const chG = await ana('save_challenge', { p: { name: 'Mil páginas juntas', kind: 'pages', target: 1000, starts_on: day(10), ends_on: day(-30), ranking: false, collective: true } });
+await marina('join_challenge', { p_code: (await ana('get_challenge', { p_id: chG })).code });
 const club = await marina('save_club', { p: { name: 'Clube da Varanda', description: 'Um livro por mês, conversa sem pressa.' } });
 const clubCode = (await marina('get_club', { p_id: club })).code;
 await ana('join_club', { p_code: clubCode });

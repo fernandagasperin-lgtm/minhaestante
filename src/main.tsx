@@ -150,7 +150,7 @@ function Shell({ children }: { children: ReactNode }) {
             </NavLink>
           ))}
         </div>
-        <button className="logbtn" onClick={() => openLog()} aria-label="Registrar leitura"><Icon name="plus" /><span>Registrar leitura</span></button>
+        <button className="logbtn" onClick={() => openLog()} aria-label="Registrar leitura"><Icon name="plus" /><span>Registrar<em> leitura</em></span></button>
       </nav>
       <LogHost />
       <JoinGate />

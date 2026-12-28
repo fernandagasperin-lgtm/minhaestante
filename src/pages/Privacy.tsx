@@ -5,7 +5,7 @@ export default function Privacy() {
   return (
     <div className="legal">
       <a href={import.meta.env.BASE_URL} aria-label="coalé"><Lettering /></a>
-      <p className="slogan">Estantes que se encontram.</p>
+      <p className="slogan">a sua estante.</p>
       <h1>Privacidade</h1>
       <p className="muted">A coalé é uma estante pessoal para registrar leituras e ver o que os amigos estão lendo. Está em fase de testes fechados, com acesso por convite.</p>
       <h2>O que guardamos</h2>

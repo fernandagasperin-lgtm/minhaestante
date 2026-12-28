@@ -198,7 +198,6 @@ function MyReading({ entry }: { entry: Entry }) {
             <input type="date" value={entry.started_on ?? ''} max={todayIso()} disabled={extra.isPending}
               onChange={(e) => extra.mutate({ started_on: e.target.value })} />
           </label>
-          {entry.status === 'read' && entry.finished_on && <p>Terminei em <b>{formatFinished(entry.finished_on)}</b></p>}
           {entry.unit === 'page' && (
             <label>Páginas da minha edição
               <input type="number" inputMode="numeric" min={1} max={20000} value={total} placeholder="—" disabled={extra.isPending}

@@ -5,6 +5,7 @@ import { useMe } from '../lib/auth';
 import { Avatar, Avatars, Bar, Cover, ErrorNote, firstName, Icon, InviteButton, Loading, Mark, namesOf, openLog, progressLabel, percentOf, timeAgo, todayIso } from '../components/ui';
 import { ReadingRow } from '../components/Reading';
 import { goalUnit, pace } from './Readings';
+import { UNIT as CHALLENGE_UNIT } from './Challenges';
 
 const MINE = { read: 'Você também leu', reading: 'Você está lendo', want: 'Está na sua lista' };
 
@@ -22,13 +23,14 @@ export default function Home() {
   const goal = goals.data?.find((g) => g.kind === 'books') ?? goals.data?.[0];
   const today = todayIso();
   const activeChallenges = (challenges.data ?? []).filter((c) => c.ends_on >= today);
-  // Últimos sete dias, do mais antigo para hoje.
+  // A semana corrente, de domingo a sábado (a mesma da meta de frequência); os dias que ainda não chegaram ficam apagados.
   const read = new Set(over.data?.days.map((d) => d.d));
   const week = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(); d.setDate(d.getDate() - (6 - i));
+    const d = new Date(); d.setDate(d.getDate() - d.getDay() + i);
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    return { iso, letter: 'DSTQQSS'[d.getDay()], on: read.has(iso) };
+    return { iso, letter: 'DSTQQSS'[i], on: read.has(iso), today: iso === today, future: iso > today };
   });
+  const weekDays = week.filter((d) => d.on).length;
 
   // Quem está lendo agora: uma pessoa, um livro.
   const now = items.filter((i) => i.status === 'reading').filter((i, n, all) => all.findIndex((x) => x.person.id === i.person.id) === n);
@@ -48,11 +50,12 @@ export default function Home() {
           <span>Ver</span>
         </Link>
       )}
-      <div className="head" style={{ paddingBottom: 18 }}>
-        <h1 className="h1 ed">Olá, {firstName(me)}.</h1>
+      <div className="head">
+        <h1 className="h1">Olá, {firstName(me)}.</h1>
       </div>
 
       <div className="homegrid">
+        <div className="maincol">
         <section className="card">
           <div className="cardhead"><span className="label">Continuar lendo</span><Link to="/biblioteca" className="more">Minha estante</Link></div>
           {over.isLoading && <Loading />}
@@ -79,6 +82,28 @@ export default function Home() {
           )}
           {reading.slice(1, 4).map((e) => <ReadingRow key={e.work.id} entry={e} onLog={() => openLog(e.work.id)} />)}
         </section>
+          {(clubs.data?.length ?? 0) > 0 && (
+            <div className="clubreads">
+            {clubs.data?.map((c) => (
+              <Link key={c.id} to={`/clube/${c.id}`} className={`card mini ${c.current ? 'withcover' : ''}`}>
+                <span className="label">Clube · {c.name}</span>
+                {c.current ? (
+                  <>
+                    <Cover title={c.current.title} authors={c.current.authors} url={c.current.cover_url} />
+                    <b>{c.current.title}</b>
+                    <small className="muted">{c.current.authors}</small>
+                  </>
+                ) : (
+                  <>
+                    <b>Sem leitura no momento</b>
+                    <small className="muted">{c.count} {c.count === 1 ? 'pessoa' : 'pessoas'}</small>
+                  </>
+                )}
+              </Link>
+            ))}
+            </div>
+          )}
+        </div>
 
         <div className="side">
           <section className="card">
@@ -97,44 +122,25 @@ export default function Home() {
           </section>
           <section className="card">
             <div className="cardhead"><span className="label">Esta semana</span><Link to="/leituras" className="more">Calendário</Link></div>
-            <div className="week">
-              {week.map((d) => <span key={d.iso} className={d.on ? 'on' : ''}><i />{d.letter}</span>)}
+            <div className="week" role="img" aria-label={`${weekDays} ${weekDays === 1 ? 'dia' : 'dias'} com leitura nesta semana, de domingo a sábado`}>
+              {week.map((d) => <span key={d.iso} className={`${d.on ? 'on' : ''} ${d.today ? 'today' : ''} ${d.future ? 'future' : ''}`}><i />{d.letter}</span>)}
             </div>
           </section>
+          {activeChallenges.map((c) => {
+            const value = c.collective ? c.total : c.mine;
+            return (
+              <Link key={c.id} to={`/desafio/${c.id}`} className="card mini">
+                <span className="label">Desafio · {c.collective ? 'meta do grupo' : 'meta individual'}</span>
+                <b>{c.name}</b>
+                <Bar value={value} total={c.target} />
+                <small className="muted num">{value.toLocaleString('pt-BR')} de {c.target.toLocaleString('pt-BR')} {CHALLENGE_UNIT[c.kind]} · {c.count} {c.count === 1 ? 'pessoa' : 'pessoas'}</small>
+              </Link>
+            );
+          })}
         </div>
       </div>
 
-      {(activeChallenges.length > 0 || (clubs.data?.length ?? 0) > 0) && (
-        <div className="together">
-          {activeChallenges.map((c) => (
-            <Link key={c.id} to={`/desafio/${c.id}`} className="card mini">
-              <span className="label"><Icon name="flag" />Desafio · {c.count} {c.count === 1 ? 'pessoa' : 'pessoas'}</span>
-              <b>{c.name}</b>
-              <Bar value={c.mine} total={c.target} />
-              <small className="muted num">{c.mine.toLocaleString('pt-BR')} de {c.target.toLocaleString('pt-BR')}</small>
-            </Link>
-          ))}
-          {clubs.data?.map((c) => (
-            <Link key={c.id} to={`/clube/${c.id}`} className={`card mini ${c.current ? 'withcover' : ''}`}>
-              <span className="label"><Icon name="users" />{c.name}</span>
-              {c.current ? (
-                <>
-                  <Cover title={c.current.title} authors={c.current.authors} url={c.current.cover_url} />
-                  <b>{c.current.title}</b>
-                  <small className="muted">{c.current.authors}</small>
-                </>
-              ) : (
-                <>
-                  <b>Sem leitura no momento</b>
-                  <small className="muted">{c.count} {c.count === 1 ? 'pessoa' : 'pessoas'}</small>
-                </>
-              )}
-            </Link>
-          ))}
-        </div>
-      )}
-
-      <div className="head" style={{ paddingTop: 34, paddingBottom: 14 }}><h2 className="h1 sm">Entre amigos</h2></div>
+      <div className="head friends"><h2 className="h1 sm">Entre amigos</h2></div>
       {feed.isLoading && <Loading />}
       <ErrorNote error={feed.error} />
       {feed.isSuccess && items.length === 0 && (

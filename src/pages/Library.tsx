@@ -191,8 +191,6 @@ export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Per
               <div className="wrap">
                 <Link to={`/obra/${work.id}`}><Cover title={work.title} authors={work.authors} url={work.cover_url} /></Link>
                 {e?.status === 'reading' && <i className="ribbon" aria-hidden="true" />}
-                {e?.owned && shelf !== 'owned' && <span className="own">tenho</span>}
-                {e?.private && <span className="own left"><Icon name="lock" />privado</span>}
                 {mine && e && (
                   <button className={`quick ${e.status ? '' : 'none'}`} onClick={() => setQuick(work)} aria-label={`Alterar estado de ${work.title}`}>
                     <Icon name={statusIcon(e.status)} />{e.status && <b>{SHORT_LABEL[e.status]}</b>}
@@ -205,8 +203,10 @@ export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Per
                   : <span className="prog"><span className="bar"><i style={{ width: `${percentOf(e) ?? 0}%` }} /></span></span>
               )}
               <Link to={`/obra/${work.id}`} className="meta">
-                <b>{work.title}</b>
+                <b>{e?.private && <Icon name="lock" />}{work.title}</b>
                 <span>{owner && e?.my_status ? `Você: ${SHORT_LABEL[e.my_status].toLowerCase()}` : e?.status === 'reading' && (e.page_now > 0) ? progressLabel(e) : work.authors}</span>
+                {e?.owned && shelf !== 'owned' && <span className="tiny">Tenho{e.private ? ' · escondido' : ''}</span>}
+                {e?.private && !(e.owned && shelf !== 'owned') && <span className="tiny">Escondido dos outros</span>}
               </Link>
             </div>
           ))}
@@ -224,10 +224,7 @@ export default function Library() {
   return (
     <>
       <div className="head">
-        <div>
-          <span className="label">Seu acervo{lib.data && <> · <span className="num">{n}</span> {n === 1 ? 'livro' : 'livros'}</>}</span>
-          <h1 className="h1" style={{ marginTop: 10 }}>Estante</h1>
-        </div>
+        <h1 className="h1">Estante{lib.data && n > 0 && <small className="num">{n} {n === 1 ? 'livro' : 'livros'}</small>}</h1>
         <div className="head-action">
           <Link to="/importar" className="btn"><Icon name="upload" />Importar</Link>
           <Link to="/buscar" className="btn primary"><Icon name="plus" />Adicionar</Link>

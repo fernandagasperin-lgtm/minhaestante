@@ -40,6 +40,7 @@ export const ICONS = {
   star: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
   trash: 'M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
   next: 'M9 18l6-6-6-6',
+  smile: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5v.5M15 9.5v.5',
   bookplus: 'M12 7v14 M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z',
 } as const;
 export type IconName = keyof typeof ICONS;
@@ -99,9 +100,9 @@ export function Cover({ title, authors, url, size }: { title: string; authors?: 
 
 export function Avatar({ person, size }: { person: Pick<Person, 'display_name' | 'avatar_url'>; size?: number }) {
   const initials = person.display_name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
-  const style = { '--h': hashOf(person.display_name) % 360, ...(size ? { '--s': `${size}px` } : {}) } as React.CSSProperties;
+  const style = (size ? { '--s': `${size}px` } : {}) as React.CSSProperties;
   return (
-    <span className="av" style={style} aria-hidden="true">
+    <span className={`av nc${hashOf(person.display_name) % 4}`} style={style} aria-hidden="true">
       {person.avatar_url ? <img src={person.avatar_url} alt="" /> : initials}
     </span>
   );
@@ -176,6 +177,7 @@ export function Sheet({ open, onClose, children, label }: { open: boolean; onClo
       <div className={`veil ${open ? 'open' : ''}`} onClick={onClose} />
       <div className={`sheet ${open ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label={label} aria-hidden={!open}>
         <div className="grab" />
+        {open && <button type="button" className="iconbtn close" onClick={onClose} aria-label="Fechar"><Icon name="x" /></button>}
         {open && children}
       </div>
     </>,
@@ -206,7 +208,7 @@ export function Header({ title, back, action }: { title?: string; back?: boolean
   return (
     <header className="head sub">
       {back && <button className="iconbtn" onClick={() => navigate(-1)} aria-label="Voltar"><Icon name="back" /></button>}
-      <h1 className="h2">{title}</h1>
+      {title ? <h1 className="h2">{title}</h1> : <span className="grow" />}
       <div className="head-action">{action}</div>
     </header>
   );
@@ -231,7 +233,7 @@ export function Slots({ count = 6, to = '/buscar' }: { count?: number; to?: stri
   );
 }
 
-export const Loading = () => <p className="muted pad" role="status">Carregando…</p>;
+export const Loading = () => <div className="loading" role="status" aria-label="Carregando"><i /><i /><i /></div>;
 export const ErrorNote = ({ error }: { error: unknown }) =>
   error ? <p className="error" role="alert">{error instanceof Error ? error.message : 'Algo deu errado.'}</p> : null;
 
@@ -243,7 +245,7 @@ export function InviteButton({ className = 'btn', label = 'Convidar alguém' }: 
     try {
       const code = await rpc<string | null>('invite_code');
       const url = window.location.origin + import.meta.env.BASE_URL + (code ? `?convite=${encodeURIComponent(code)}` : '');
-      const text = 'coalé — estantes que se encontram. Guardo minhas leituras lá e vejo o que os amigos estão lendo. Entra por este link:';
+      const text = 'coalé, a sua estante. Guardo minhas leituras lá e vejo o que os amigos estão lendo. Entra por este link:';
       if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
         try { await navigator.share({ title: 'coalé', text, url }); return; } catch (e) {
           if (e instanceof DOMException && e.name === 'AbortError') return;
@@ -353,7 +355,7 @@ function FinishedDate({ value, busy, save }: { value: string | null; busy: boole
           {Array.from({ length: maxDay - 1 }, (_, i) => i + 2).map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       )}
-      <small>{y ? 'mês e dia opcionais' : 'opcional'}</small>
+      {!y && <small>opcional</small>}
     </div>
   );
 }
@@ -412,10 +414,20 @@ export const shortDate = (iso: string) => { const [y, m, d] = iso.split('-').map
 export const dayMonth = (iso: string) => { const [, m, d] = iso.split('-').map(Number); return `${d} de ${MONTHS[m - 1]}`; };
 export const MONTH_NAMES = MONTHS;
 /** Quanto do livro já foi lido, de 0 a 100; nulo quando ainda não sabemos o total de páginas. */
+/**
+ * A mesma conta em todo o app (e no banco, em app.pct): arredonda para o inteiro mais próximo,
+ * só chega a 100 com o livro concluído e nunca volta a 0 depois da primeira página.
+ */
+export function percent(page: number, total: number | null | undefined, unit: 'page' | 'percent' = 'page', read = false) {
+  if (read) return 100;
+  if (unit === 'percent') return Math.max(0, Math.min(100, Math.round(page)));
+  if (!total || total <= 0) return null;
+  if (page >= total) return 100;
+  if (page <= 0) return 0;
+  return Math.max(1, Math.min(99, Math.round((page * 100) / total)));
+}
 export function percentOf(e: Pick<Entry, 'page_now' | 'pages_total' | 'unit' | 'status'>) {
-  if (e.status === 'read') return 100;
-  if (e.unit === 'percent') return Math.min(100, e.page_now);
-  return e.pages_total ? Math.min(100, Math.round((e.page_now * 100) / e.pages_total)) : null;
+  return percent(e.page_now, e.pages_total, e.unit, e.status === 'read');
 }
 export function progressLabel(e: Pick<Entry, 'page_now' | 'pages_total' | 'unit' | 'status'>) {
   const p = percentOf(e);

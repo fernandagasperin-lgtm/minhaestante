@@ -42,7 +42,7 @@ type OlDoc = {
 function uniqueNames(names: string[]) {
   const seen = new Set<string>();
   return names.filter((n) => {
-    const k = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const k = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, ' ').trim().toLowerCase();
     return seen.has(k) ? false : (seen.add(k), true);
   });
 }
@@ -91,7 +91,7 @@ function fromGoogle(v: GVolume): BookInput {
   const isbn = i.industryIdentifiers?.map((x) => cleanIsbn(x.identifier)).find(Boolean) ?? null;
   const year = Number(i.publishedDate?.slice(0, 4)) || null;
   return {
-    title: i.title ?? '', authors: (i.authors ?? []).slice(0, 3).join(', '),
+    title: i.title ?? '', authors: uniqueNames(i.authors ?? []).slice(0, 3).join(', '),
     cover_url: i.imageLinks?.thumbnail?.replace(/^http:/, 'https:') ?? null,
     google_volume_id: v.id, isbn13: isbn, publisher: i.publisher ?? null, language: i.language ?? null,
     edition_year: year && year >= 1400 ? year : null,
@@ -114,7 +114,7 @@ async function brasilApi(isbn: string): Promise<BookInput | null> {
   const year = Number(b.year) || null;
   return {
     title: b.subtitle ? `${b.title}: ${b.subtitle}` : b.title,
-    authors: (b.authors ?? []).slice(0, 3).join(', '),
+    authors: uniqueNames(b.authors ?? []).slice(0, 3).join(', '),
     isbn13: isbn, publisher: b.publisher ?? null, language: 'por',
     edition_year: year && year >= 1400 ? year : null,
     cover_url: typeof b.cover_url === 'string' && b.cover_url.startsWith('https://') ? b.cover_url : null,

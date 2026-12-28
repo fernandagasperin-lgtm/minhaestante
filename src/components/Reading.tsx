@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { rpc, type Entry, type Overview } from '../lib/api';
-import { Cover, ErrorNote, Icon, Loading, MONTH_NAMES, Seg, Sheet, percentOf, progressLabel, toast, todayIso } from './ui';
+import { Cover, ErrorNote, Icon, Loading, MONTH_NAMES, Seg, Sheet, percent, percentOf, progressLabel, toast, todayIso } from './ui';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -25,7 +25,7 @@ function LogForm({ entry, onClose }: { entry: Entry; onClose: () => void }) {
   const n = Number(page);
   const max = unit === 'percent' ? 100 : Number(total) || 0;
   const delta = page && unit === 'page' ? Math.max(0, Math.min(n, max || n) - before) : 0;
-  const pct = page && max ? Math.min(100, Math.round((n * 100) / max)) : null;
+  const pct = page && max ? percent(Math.min(n, max), max, unit) : null;
 
   const save = useMutation({
     mutationFn: () => rpc<{ finished: boolean; pages: number }>('log_reading', {
@@ -292,7 +292,7 @@ async function drawRetro(canvas: HTMLCanvasElement, p: { title: string; who?: st
     ctx.fillText(`e mais ${p.finished.length - books.length}`, 80, 1110);
   }
   ctx.fillStyle = '#161916'; ctx.font = 'italic 500 46px "Newsreader", Georgia, serif';
-  ctx.fillText('Estantes que se encontram.', 80, 1230);
+  ctx.fillText('a sua estante.', 80, 1230);
   ctx.fillStyle = '#567451'; ctx.font = '500 26px "Geist Mono", monospace';
   ctx.fillText('coale.com.br', 80, 1280);
 }

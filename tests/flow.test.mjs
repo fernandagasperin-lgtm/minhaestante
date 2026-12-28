@@ -470,6 +470,53 @@ await carla.call('leave_club', { p_id: pub });
 await ana.call('leave_club', { p_id: pub });
 await ana.call('leave_club', { p_id: priv });
 
+// ------------------------------------------------------------------
+group('19. Porcentagem única, autores repetidos, meta individual e coletiva');
+const dup = await ana.call('add_book', { p_book: { title: 'Livro de Autor Repetido', authors: 'Itamar Vieira Junior, Itamar Vieira Júnior' }, p_patch: { status: 'reading' } });
+eq('autor repetido com grafias diferentes vira um só, com acento', dup.work.authors, 'Itamar Vieira Júnior');
+const trio = await ana.call('add_book', { p_book: { title: 'Livro a Seis Mãos', authors: 'Ana Souza,  Bia Lima , ana souza, Caio Reis' }, p_patch: { owned: true } });
+eq('autores diferentes continuam, na ordem', trio.work.authors, 'Ana Souza, Bia Lima, Caio Reis');
+await ana.call('update_work', { p_work: dup.work.id, p_patch: { authors: 'Itamar Vieira Júnior, ITAMAR VIEIRA JUNIOR' } });
+eq('corrigir a obra também limpa a repetição', (await ana.call('get_work', { p_work: dup.work.id })).work.authors, 'Itamar Vieira Júnior');
+
+const pw = dup.work.id;
+await ana.call('log_reading', { p_work: pw, p_page: 214, p_total: 312 });
+const clubP = await ana.call('save_club', { p: { name: 'Clube da Porcentagem' } });
+await ana.call('club_propose', { p_club: clubP, p_work: pw });
+const clubRead = (await ana.call('get_club', { p_id: clubP })).candidates[0].read_id;
+await ana.call('club_set_current', { p_club: clubP, p_read: clubRead });
+const progressOf = async () => (await ana.call('get_club', { p_id: clubP })).members[0].progress;
+eq('214 de 312 páginas é 69% no clube, como na estante', await progressOf(), 69);
+const gWork = await ana.call('save_goal', { p_goal: { name: 'Terminar o livro', kind: 'work', target: 100, work_id: pw } });
+eq('e 69% na meta do livro', (await ana.call('goals')).find((g) => g.id === gWork.id).value, 69);
+await ana.call('log_reading', { p_work: pw, p_page: 311 });
+eq('falta uma página: 99%, não 100%', await progressOf(), 99);
+await ana.call('log_reading', { p_work: pw, p_page: 40, p_unit: 'percent' });
+eq('livro acompanhado por porcentagem usa a porcentagem informada', [await progressOf(), (await ana.call('goals')).find((g) => g.id === gWork.id).value], [40, 40]);
+if (db) {
+  const pct = async (st, u, p, t) => (await db.query('select app.pct($1, $2, $3, $4) as r', [st, u, p, t])).rows[0].r;
+  eq('primeira página de um livro longo já mostra 1%', await pct('reading', 'page', 1, 1000), 1);
+  eq('sem registro é 0%', await pct('reading', 'page', 0, 300), 0);
+  eq('livro concluído é 100%', await pct('read', 'page', 10, 300), 100);
+  eq('sem total de páginas não há porcentagem', await pct('reading', 'page', 50, null), null);
+}
+
+const before = async (u) => (await u.call('get_challenge', { p_id: chG }));
+const chG = await ana.call('save_challenge', { p: { name: 'Mil páginas do grupo', kind: 'pages', target: 1000, starts_on: today, ends_on: today, ranking: false, collective: true } });
+await bruno.call('join_challenge', { p_code: (await before(ana)).code });
+const g0 = await before(ana);
+eq('desafio coletivo se declara coletivo', g0.collective, true);
+eq('o total do grupo é a soma de quem participa', g0.total, g0.members.reduce((t, m) => t + m.value, 0));
+const bGroup = await bruno.call('add_book', { p_book: { title: 'Livro do Bruno no Grupo', authors: 'Autor B' }, p_patch: { status: 'reading' } });
+await bruno.call('log_reading', { p_work: bGroup.work.id, p_page: 25, p_total: 250 });
+const g1 = await before(ana);
+eq('o registro de outra pessoa soma no grupo, não no meu', [g1.total - g0.total, g1.mine - g0.mine], [25, 0]);
+const chI = await ana.call('save_challenge', { p: { name: 'Cada um com a sua', kind: 'pages', target: 100, starts_on: today, ends_on: today } });
+eq('sem dizer nada, o desafio nasce com meta individual', (await ana.call('get_challenge', { p_id: chI })).collective, false);
+const chW = await ana.call('save_challenge', { p: { name: 'Lendo juntos', kind: 'work', target: 100, work_id: pw, starts_on: today, ends_on: today, collective: true } });
+eq('ler um mesmo livro nunca é meta coletiva', (await ana.call('get_challenge', { p_id: chW })).collective, false);
+check('só quem criou muda o tipo de meta', !!(await bruno.fails('save_challenge', { p: { id: chG, name: 'x', target: 1, starts_on: today, ends_on: today, collective: false } })));
+
 group('14. Entrar com Google mantém o convite');
 if (db) {
   await db.query("insert into app.invites values ('convite-123')");

@@ -44,7 +44,7 @@ export type CustomShelf = { id: string; name: string; visibility: Visibility; wo
 export type ChallengeKind = 'books' | 'pages' | 'days' | 'work';
 export type Challenge = {
   id: string; name: string; rules: string | null; kind: ChallengeKind; target: number; work: WorkCard | null;
-  starts_on: string; ends_on: string; ranking: boolean; is_owner: boolean; owner: Person; member: boolean; count: number; mine: number;
+  starts_on: string; ends_on: string; ranking: boolean; collective: boolean; is_owner: boolean; owner: Person; member: boolean; count: number; mine: number; total: number;
   code?: string; members?: (Person & { value: number })[];
 };
 export type ClubRow = { id: string; name: string; description: string | null; count: number; current: WorkCard | null };

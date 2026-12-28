@@ -107,22 +107,39 @@ function GoalSheet({ goal, onClose }: { goal: Goal | GoalKind | null; onClose: (
 const dayMs = 86400000;
 const daysLeft = (iso: string) => Math.round((Date.parse(iso) - Date.parse(todayIso())) / dayMs);
 
+const nf = (n: number, digits = 0) => n.toLocaleString('pt-BR', { maximumFractionDigits: digits });
+const plural = (n: number, one: string, many: string) => `${nf(n, 1)} ${n === 1 ? one : many}`;
+
+/**
+ * Ritmo necessário até o prazo, sempre "tanto por dia" ou "tanto por semana".
+ * Páginas: por dia (ou por semana, quando dá menos de uma por dia).
+ * Livros: por semana (ou um a cada N semanas, quando dá menos de um por semana).
+ */
+export function rhythm(unit: 'pages' | 'books' | 'days' | 'percent', left: number, startsOn: string, endsOn: string | null): string | null {
+  if (left <= 0 || !endsOn || endsOn < todayIso()) return null;
+  const from = startsOn > todayIso() ? startsOn : todayIso();
+  const days = Math.round((Date.parse(endsOn) - Date.parse(from)) / dayMs) + 1;
+  const weeks = days / 7;
+  if (unit === 'pages') {
+    const perDay = left / days;
+    return perDay >= 1 ? `${plural(Math.ceil(perDay), 'página', 'páginas')} por dia` : `${plural(Math.ceil(left / weeks), 'página', 'páginas')} por semana`;
+  }
+  if (unit === 'percent') return `${Math.ceil(left / days)}% do livro por dia`;
+  if (unit === 'days') return left >= days ? 'ler todos os dias' : `ler ${plural(Math.min(7, Math.ceil(left / weeks)), 'dia', 'dias')} por semana`;
+  // livros
+  if (days < 7) return `${plural(left, 'livro', 'livros')} em ${plural(days, 'dia', 'dias')}`;
+  const perWeek = left / weeks;
+  if (perWeek >= 1) return `${plural(Math.ceil(perWeek * 10) / 10, 'livro', 'livros')} por semana`;
+  return `1 livro a cada ${plural(Math.floor(weeks / left), 'semana', 'semanas')}`;
+}
+
 /** O ritmo que falta para cumprir a meta, em uma frase. */
 export function pace(g: Goal): string | null {
   const left = g.target - g.value;
   if (left <= 0) return null;
   if (g.kind === 'days_week') return `${left === 1 ? 'Falta 1 dia' : `Faltam ${left} dias`} nesta semana`;
   if (g.kind === 'pages_day') return `${left === 1 ? 'Falta 1 página' : `Faltam ${left} páginas`} hoje`;
-  if (!g.ends_on) return null;
-  if (g.ends_on < todayIso()) return null;
-  const from = g.starts_on > todayIso() ? g.starts_on : todayIso();
-  const days = Math.round((Date.parse(g.ends_on) - Date.parse(from)) / dayMs) + 1;
-  if (g.kind === 'pages') return `${Math.ceil(left / days).toLocaleString('pt-BR')} páginas por dia`;
-  if (g.kind === 'work') return `${Math.ceil(left / days)}% do livro por dia`;
-  const each = days / left;
-  if (each >= 14) return `1 livro a cada ${Math.floor(each / 7)} semanas`;
-  if (each >= 2) return `1 livro a cada ${Math.floor(each)} dias`;
-  return `${left} ${left === 1 ? 'livro' : 'livros'} até o prazo`;
+  return rhythm(g.kind === 'pages' ? 'pages' : g.kind === 'work' ? 'percent' : 'books', left, g.starts_on, g.ends_on);
 }
 
 function deadline(g: Goal) {
@@ -207,8 +224,8 @@ function Goals({ startNew }: { startNew: boolean }) {
       <ErrorNote error={goals.error} />
       {none && (
         <div className="suggest">
-          <p>Comece por uma destas. Dá para ter várias ao mesmo tempo.</p>
-          {KINDS.map((k) => <button key={k.value} onClick={() => setEditing(k.value)}>{k.hint}<small>{k.label}</small></button>)}
+          <p>Comece por uma destas.</p>
+          {KINDS.map((k) => <button key={k.value} onClick={() => setEditing(k.value)}><span>{k.hint}<small>{k.label}</small></span><Icon name="next" /></button>)}
         </div>
       )}
       <div className="cards">
@@ -220,7 +237,7 @@ function Goals({ startNew }: { startNew: boolean }) {
   );
 }
 
-function LogEdit({ log, onClose }: { log: ReadingLog | null; onClose: () => void }) {
+function LogEdit({ log, percent, onClose }: { log: ReadingLog | null; percent?: boolean; onClose: () => void }) {
   const qc = useQueryClient();
   const [date, setDate] = useState('');
   const [pages, setPages] = useState('');
@@ -235,7 +252,7 @@ function LogEdit({ log, onClose }: { log: ReadingLog | null; onClose: () => void
   return (
     <Sheet open={!!log} onClose={onClose} label="Corrigir registro">
       <h2 className="h2">Corrigir registro</h2>
-      {log && <p className="muted small" style={{ marginTop: 4 }}>{log.work?.title} · até a página {log.page}</p>}
+      {log && <p className="muted small" style={{ marginTop: 4 }}>{log.work?.title} · {percent ? `até ${log.page}%` : `até a página ${log.page}`}</p>}
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <div className="two">
           <label className="field">Dia<input type="date" value={date} max={todayIso()} required onChange={(e) => setDate(e.target.value)} /></label>
@@ -259,6 +276,7 @@ function Overview_() {
   const [fix, setFix] = useState<ReadingLog | null>(null);
   const reading = over.data?.reading ?? [];
   const logs = over.data?.logs ?? [];
+  const pct = new Set([...(over.data?.reading ?? []), ...(over.data?.finished ?? [])].filter((e) => e.unit === 'percent').map((e) => e.work.id));
   return (
     <div className="readgrid">
       <div>
@@ -277,13 +295,13 @@ function Overview_() {
             <button key={l.id} className="logrow" onClick={() => setFix(l)}>
               <time className="num">{dayMonth(l.logged_on)}</time>
               <span><b>{l.work?.title ?? 'Livro'}</b>{l.note && <small>{l.note}</small>}</span>
-              <em className="num">{l.pages > 0 ? `+${l.pages} pág.` : `até ${l.page}`}</em>
+              <em className="num">{l.pages > 0 ? `+${l.pages} pág.` : `até ${l.page}${pct.has(l.work?.id ?? '') ? '%' : ''}`}</em>
             </button>
           ))}
         </section>
       </div>
       <ReadingCalendar name={firstName(me)} />
-      <LogEdit log={fix} onClose={() => setFix(null)} />
+      <LogEdit log={fix} percent={pct.has(fix?.work?.id ?? '')} onClose={() => setFix(null)} />
     </div>
   );
 }
@@ -296,10 +314,7 @@ export default function Readings() {
   return (
     <>
       <div className="head">
-        <div>
-          <span className="label">Seu ritmo</span>
-          <h1 className="h1" style={{ marginTop: 10 }}>Leituras</h1>
-        </div>
+        <h1 className="h1">Leituras</h1>
       </div>
       <div className="shelfbar">
         <Seg className="scrollx" label="Seções" value={tab} onChange={(v) => setParams(v === 'geral' ? {} : { aba: v }, { replace: true })}
