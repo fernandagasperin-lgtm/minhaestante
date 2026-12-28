@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => {
     if (/localhost|127\.0\.0\.1/.test(env.VITE_SUPABASE_URL)) throw new Error('VITE_SUPABASE_URL aponta para o banco de testes local. Veja PUBLICAR.md.');
   }
   return {
+    base: env.VITE_BASE || '/',
     plugins: [react()],
     server: { port: 5173, strictPort: false },
   };

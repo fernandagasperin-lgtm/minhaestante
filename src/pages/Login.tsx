@@ -7,6 +7,7 @@ const AUTH_ERRORS: [RegExp, string][] = [
   [/at least 6/i, 'A senha precisa ter pelo menos 6 caracteres.'],
   [/invalid format|validate email/i, 'Confira o e-mail digitado.'],
   [/email not confirmed/i, 'Confirme seu e-mail pelo link que enviamos antes de entrar.'],
+  [/database error saving new user/i, 'Código de convite inválido. Peça o código a quem convidou você.'],
   [/rate limit/i, 'Muitas tentativas. Espere um pouco e tente de novo.'],
 ];
 const friendly = (msg: string) => AUTH_ERRORS.find(([re]) => re.test(msg))?.[1] ?? 'Não foi possível concluir. Tente de novo.';
@@ -16,6 +17,7 @@ export default function Login({ recovering }: { recovering: boolean }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [invite, setInvite] = useState(() => new URLSearchParams(window.location.search).get('convite') ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -28,12 +30,12 @@ export default function Login({ recovering }: { recovering: boolean }) {
         const { error } = await supabase.auth.updateUser({ password });
         if (error) throw error;
       } else if (mode === 'forgot') {
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin + import.meta.env.BASE_URL });
         if (error) throw error;
         setNotice('Se houver uma conta com esse e-mail, enviamos um link para criar uma nova senha.');
       } else if (mode === 'up') {
         const { data, error } = await supabase.auth.signUp({
-          email: email.trim(), password, options: { data: { display_name: name.trim() } },
+          email: email.trim(), password, options: { data: { display_name: name.trim(), invite: invite.trim() } },
         });
         if (error) throw error;
         if (!data.session) setNotice('Conta criada. Confirme pelo link que enviamos para o seu e-mail e depois entre.');
@@ -66,6 +68,11 @@ export default function Login({ recovering }: { recovering: boolean }) {
         {mode === 'up' && !recovering && (
           <label>Seu nome
             <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} autoComplete="name" />
+          </label>
+        )}
+        {mode === 'up' && !recovering && (
+          <label>Código de convite
+            <input value={invite} onChange={(e) => setInvite(e.target.value)} autoComplete="off" autoCapitalize="none" placeholder="recebido de quem convidou você" />
           </label>
         )}
         {!recovering && (

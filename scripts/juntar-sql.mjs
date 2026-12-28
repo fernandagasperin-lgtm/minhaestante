@@ -14,5 +14,11 @@ begin
   end if;
 end $$;
 `;
-fs.writeFileSync('supabase/instalar.sql', 'begin;\n\n' + head + files.map((f) => `\n-- ===== ${f} =====\n` + fs.readFileSync(`${dir}/${f}`, 'utf8')).join('\n') + '\ncommit;\n');
+fs.writeFileSync('supabase/instalar.sql', 'begin;\n\n' + head + files.map((f) => `\n-- ===== ${f} =====\n` + fs.readFileSync(`${dir}/${f}`, 'utf8')).join('\n') + `
+-- Código de convite deste projeto: gerado aqui, aparece no resultado ao rodar.
+insert into app.invites values (substr(replace(gen_random_uuid()::text, '-', ''), 1, 10));
+commit;
+
+select code as codigo_de_convite from app.invites;
+`);
 console.log(`supabase/instalar.sql: ${files.length} migrações`);

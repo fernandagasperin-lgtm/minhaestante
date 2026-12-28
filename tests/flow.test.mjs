@@ -36,7 +36,7 @@ async function signUp(name, username, mail = username) {
   const c = client();
   const { data, error } = await c.auth.signUp({
     email: `${mail}.${run}@${DOMAIN}`, password: 'senha-de-teste-123',
-    options: { data: { display_name: name, username } },
+    options: { data: { display_name: name, username, invite: process.env.TEST_INVITE } },
   });
   if (error) throw new Error(`cadastro de ${name}: ${error.message}`);
   const call = async (fn, args) => {
@@ -54,6 +54,17 @@ async function signUp(name, username, mail = username) {
 
 // ------------------------------------------------------------------
 group('1. Cadastro e perfis');
+if (db) {
+  // Com um código cadastrado, só entra quem o informa; depois o cadastro volta a ficar aberto para o resto do teste.
+  await db.query("insert into app.invites values ('convite-123')");
+  const tryUp = async (invite) => (await client().auth.signUp({ email: `conv${Math.random().toString(36).slice(2)}.${run}@${DOMAIN}`, password: 'senha-de-teste-123', options: { data: { display_name: 'Convidado', invite } } }));
+  check('sem código de convite não cria conta', !!(await tryUp(undefined)).error);
+  check('código errado não cria conta', !!(await tryUp('errado-999')).error);
+  const ok = await tryUp(' Convite-123 ');
+  check('com o código certo cria conta', !ok.error && !!ok.data.session, ok.error?.message);
+  check('o código não fica nos dados da conta', ok.data.user?.user_metadata?.invite === undefined);
+  await db.query('delete from app.invites');
+}
 const ana = await signUp('Ana Lima', 'ana');
 const bruno = await signUp('Bruno Reis', 'bruno');
 const carla = await signUp('Carla Dias', 'carla');

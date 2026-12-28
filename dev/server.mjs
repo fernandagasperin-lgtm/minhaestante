@@ -133,6 +133,7 @@ export function createServer(db) {
           return send(200, session(r.rows[0]));
         } catch (e) {
           if (/duplicate key/.test(e.message)) return send(422, { code: 422, msg: 'User already registered' });
+          if (/invite_required/.test(e.message)) return send(500, { code: 500, error_code: 'unexpected_failure', msg: 'Database error saving new user' });
           throw e;
         }
       }
