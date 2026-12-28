@@ -21,7 +21,7 @@ function ClubForm({ open, edit, onClose }: { open: boolean; edit?: Club; onClose
       <h2 className="h2">{edit ? 'Editar clube' : 'Criar clube'}</h2>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <label className="field">Nome<input value={name} maxLength={80} required autoFocus onChange={(e) => setName(e.target.value)} /></label>
-        <label className="field">Descrição <small className="muted">opcional</small>
+        <label className="field"><span>Descrição <small className="muted">opcional</small></span>
           <textarea value={description} maxLength={500} rows={3} onChange={(e) => setDescription(e.target.value)} />
         </label>
         <label className="field">Quem pode entrar

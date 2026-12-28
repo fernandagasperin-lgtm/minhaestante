@@ -65,7 +65,7 @@ function LogForm({ entry, onClose }: { entry: Entry; onClose: () => void }) {
       <label className="field">Dia
         <input type="date" value={date} max={todayIso()} required onChange={(e) => setDate(e.target.value)} />
       </label>
-      <label className="field">Anotação <small className="muted">opcional</small>
+      <label className="field"><span>Anotação <small className="muted">opcional</small></span>
         <textarea value={note} maxLength={500} rows={2} onChange={(e) => setNote(e.target.value)} />
       </label>
       <ErrorNote error={save.error} />

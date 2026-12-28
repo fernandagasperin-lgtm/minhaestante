@@ -253,7 +253,7 @@ export default function Work() {
                 <span className="label">Novo livro</span>
                 <label>Título<input value={draft.title} autoFocus maxLength={300} onChange={(e) => setDraft({ ...draft, title: e.target.value })} /></label>
                 <label>Autor<input value={draft.authors} maxLength={300} onChange={(e) => setDraft({ ...draft, authors: e.target.value })} /></label>
-                <label>ISBN <small className="muted">opcional</small>
+                <label><span>ISBN <small className="muted">opcional</small></span>
                   <input value={draft.isbn13 ?? ''} inputMode="numeric" onChange={(e) => setDraft({ ...draft, isbn13: e.target.value })} />
                 </label>
               </div>

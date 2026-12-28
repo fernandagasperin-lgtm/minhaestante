@@ -10,12 +10,23 @@ import { ClubsTab } from './Clubs';
 
 export const VISIBILITY_LABEL: Record<Visibility, string> = { private: 'Só eu', friends: 'Amigos', public: 'Todos' };
 const KINDS: { value: GoalKind; label: string; hint: string }[] = [
-  { value: 'books', label: 'Livros concluídos', hint: 'Ler 12 livros no ano' },
-  { value: 'pages', label: 'Total de páginas', hint: 'Ler 1.000 páginas até março' },
-  { value: 'days_week', label: 'Frequência', hint: 'Ler quatro dias por semana' },
+  { value: 'books', label: 'Livros', hint: 'Ler 12 livros no ano' },
+  { value: 'pages', label: 'Páginas', hint: 'Ler 1.000 páginas até março' },
+  { value: 'days_week', label: 'Dias por semana', hint: 'Ler quatro dias por semana' },
   { value: 'pages_day', label: 'Páginas por dia', hint: 'Ler 20 páginas por dia' },
-  { value: 'work', label: 'Livro específico', hint: 'Terminar um livro até uma data' },
+  { value: 'work', label: 'Terminar um livro', hint: 'Terminar um livro até uma data' },
 ];
+const QTY_UNIT: Record<GoalKind, string> = { books: 'livros', pages: 'páginas', days_week: 'dias por semana', pages_day: 'páginas por dia', work: '' };
+function autoName(d: { kind: GoalKind; target: string; ends_on: string; starts_on: string }) {
+  const n = Number(d.target);
+  if (!n || n < 1) return '';
+  const num = n.toLocaleString('pt-BR');
+  if (d.kind === 'books') return `Ler ${num} ${n === 1 ? 'livro' : 'livros'}${d.ends_on.endsWith('-12-31') ? ` em ${d.ends_on.slice(0, 4)}` : ''}`;
+  if (d.kind === 'pages') return `Ler ${num} páginas`;
+  if (d.kind === 'days_week') return `Ler ${num} ${n === 1 ? 'dia' : 'dias'} por semana`;
+  if (d.kind === 'pages_day') return `Ler ${num} páginas por dia`;
+  return '';
+}
 export const goalUnit = (g: Pick<Goal, 'kind' | 'target'>) => ({
   books: g.target === 1 ? 'livro' : 'livros', pages: 'páginas', days_week: 'dias nesta semana', pages_day: 'páginas hoje', work: '% do livro',
 }[g.kind]);
@@ -36,7 +47,9 @@ function defaults(kind: GoalKind): Draft {
 function GoalSheet({ goal, onClose }: { goal: Goal | GoalKind | null; onClose: () => void }) {
   const qc = useQueryClient();
   const [d, setD] = useState<Draft>(defaults('books'));
+  const [named, setNamed] = useState(false);
   useEffect(() => {
+    setNamed(typeof goal !== 'string');
     if (typeof goal === 'string') setD(defaults(goal));
     else if (goal) setD({ id: goal.id, kind: goal.kind, name: goal.name, target: String(goal.target), work_id: goal.work?.id ?? '',
       starts_on: goal.starts_on, ends_on: goal.ends_on ?? '', visibility: goal.visibility });
@@ -52,46 +65,48 @@ function GoalSheet({ goal, onClose }: { goal: Goal | GoalKind | null; onClose: (
     onSuccess: () => { toast('Meta apagada'); qc.invalidateQueries(); onClose(); },
   });
   const set = (patch: Partial<Draft>) => { save.reset(); setD({ ...d, ...patch }); };
+  // O nome acompanha a quantidade e o prazo até a pessoa escrever o seu.
+  const retarget = (patch: Partial<Draft>) => { const n = { ...d, ...patch }; set(named ? patch : { ...patch, name: autoName(n) || d.name }); };
   return (
     <Sheet open={!!goal} onClose={onClose} label="Meta">
       <h2 className="h2">{d.id ? 'Editar meta' : 'Nova meta'}</h2>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         {!d.id && (
-          <label className="field">Tipo
-            <select value={d.kind} onChange={(e) => setD(defaults(e.target.value as GoalKind))}>
-              {KINDS.map((k) => <option key={k.value} value={k.value}>{k.label} — {k.hint}</option>)}
-            </select>
-          </label>
+          <div className="picks" role="radiogroup" aria-label="Tipo de meta">
+            {KINDS.map((k) => (
+              <button key={k.value} type="button" role="radio" aria-checked={d.kind === k.value} className={d.kind === k.value ? 'on' : ''}
+                onClick={() => { setNamed(false); save.reset(); setD(defaults(k.value)); }}>{k.label}</button>
+            ))}
+          </div>
         )}
         {d.kind === 'work' && !d.id && (
           <label className="field">Livro
             <WorkPicker entries={books} value={d.work_id}
-              onChange={(id) => set({ work_id: id, name: d.name || `Terminar ${books.find((b) => b.work.id === id)?.work.title ?? ''}`.trim() })} />
+              onChange={(id) => set({ work_id: id, name: named ? d.name : `Terminar ${books.find((b) => b.work.id === id)?.work.title ?? ''}`.trim() })} />
           </label>
         )}
-        <label className="field">Nome
-          <input value={d.name} maxLength={80} required onChange={(e) => set({ name: e.target.value })} />
-        </label>
         {d.kind !== 'work' && (
-          <label className="field">Quantidade ({goalUnit({ kind: d.kind, target: 2 }).replace(' nesta semana', ' por semana').replace(' hoje', ' por dia')})
-            <input type="number" inputMode="numeric" min={1} max={d.kind === 'days_week' ? 7 : 1000000} value={d.target} required onChange={(e) => set({ target: e.target.value })} />
+          <label className="qty">
+            <input type="number" inputMode="numeric" aria-label="Quantidade" style={{ width: `${Math.max(1, d.target.length) + 0.3}ch` }} min={1} max={d.kind === 'days_week' ? 7 : 1000000} value={d.target} required
+              onChange={(e) => retarget({ target: e.target.value })} />
+            <span>{QTY_UNIT[d.kind]}</span>
           </label>
         )}
         <div className="two">
           <label className="field">Começa em
             <input type="date" value={d.starts_on} required onChange={(e) => set({ starts_on: e.target.value })} />
           </label>
-          <label className="field">Prazo <small className="muted">opcional</small>
-            <input type="date" value={d.ends_on} min={d.starts_on} onChange={(e) => set({ ends_on: e.target.value })} />
+          <label className="field"><span>Prazo <small className="muted">opcional</small></span>
+            <input type="date" value={d.ends_on} min={d.starts_on} onChange={(e) => retarget({ ends_on: e.target.value })} />
           </label>
         </div>
-        <label className="field">Quem vê
-          <select value={d.visibility} onChange={(e) => set({ visibility: e.target.value as Visibility })}>
-            <option value="private">Só eu</option>
-            <option value="friends">Amigos</option>
-            <option value="public">Todos</option>
-          </select>
+        <label className="field">Nome
+          <input value={d.name} maxLength={80} required onChange={(e) => { setNamed(true); set({ name: e.target.value }); }} />
         </label>
+        <div className="field">Quem vê
+          <Seg className="wide" label="Quem vê" value={d.visibility} onChange={(v) => set({ visibility: v })}
+            options={[{ value: 'private', label: 'Só eu' }, { value: 'friends', label: 'Amigos' }, { value: 'public', label: 'Todos' }]} />
+        </div>
         <ErrorNote error={save.error} />
         <div className="foot">
           {d.id

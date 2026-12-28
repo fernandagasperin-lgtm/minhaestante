@@ -77,7 +77,7 @@ function ChallengeSheet({ open, edit, preset = 2, onClose }: { open: boolean; ed
           <label className="field">De<input type="date" value={d.starts_on} required onChange={(e) => set({ starts_on: e.target.value })} /></label>
           <label className="field">Até<input type="date" value={d.ends_on} min={d.starts_on} required onChange={(e) => set({ ends_on: e.target.value })} /></label>
         </div>
-        <label className="field">Regras <small className="muted">opcional</small>
+        <label className="field"><span>Regras <small className="muted">opcional</small></span>
           <textarea value={d.rules} maxLength={500} rows={2} onChange={(e) => set({ rules: e.target.value })} />
         </label>
         <label className="check">
