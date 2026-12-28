@@ -88,7 +88,11 @@ type Theme = 'light' | 'dark';
 function useTheme(): [Theme, (t: Theme) => void] {
   const [theme, setTheme] = useState<Theme>(() => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'));
   return [theme, (t) => {
-    document.documentElement.dataset.theme = t;
+    // Transição curta só durante a troca, para não animar o resto do uso.
+    const root = document.documentElement;
+    root.classList.add('theming');
+    window.setTimeout(() => root.classList.remove('theming'), 220);
+    root.dataset.theme = t;
     try { localStorage.setItem('tema', t); } catch { /* sem armazenamento: vale só nesta visita */ }
     setTheme(t);
   }];
@@ -119,25 +123,34 @@ function Shell({ children }: { children: ReactNode }) {
         </button>
       </header>
       {menu && <div className="scrim" onClick={() => setMenu(false)} />}
-      <div className={`usermenu ${menu ? 'open' : ''}`} aria-hidden={!menu}>
-        <div className="theme">
-          <button className={theme === 'light' ? 'on' : ''} onClick={() => setTheme('light')}><Icon name="sun" />Claro</button>
-          <button className={theme === 'dark' ? 'on' : ''} onClick={() => setTheme('dark')}><Icon name="moon" />Escuro</button>
+      <div className={`usermenu ${menu ? 'open' : ''}`} aria-hidden={!menu} inert={!menu}>
+        <div className="who">
+          <Link to="/perfil" className="me">
+            <Avatar person={me} size={36} />
+            <span><b>{me.display_name}</b><small>@{me.username}</small></span>
+          </Link>
+          <Link to="/biblioteca" className="shelf"><Icon name="library" />Estante</Link>
         </div>
         <hr />
-        <Link to="/perfil"><Icon name="user" />Meu perfil</Link>
         <Link to="/leituras?aba=metas"><Icon name="target" />Metas</Link>
         <Link to="/leituras?aba=desafios"><Icon name="flag" />Desafios</Link>
         <Link to="/leituras?aba=clubes"><Icon name="book" />Clubes de leitura</Link>
+        <Link to="/importar"><Icon name="upload" />Importar livros</Link>
         <hr />
         <Link to="/conexoes"><Icon name="users" />Conexões{me.pending_requests > 0 && <b className="count">{me.pending_requests}</b>}</Link>
         <Link to="/conversas"><Icon name="chat" />Conversas{me.unread_messages > 0 && <b className="count">{me.unread_messages}</b>}</Link>
         <InviteButton className="" />
-        <Link to="/importar"><Icon name="upload" />Importar livros</Link>
+        <hr />
         <Link to="/ajustes"><Icon name="gear" />Perfil e privacidade</Link>
         {me.is_admin && <Link to="/admin"><Icon name="merge" />Revisar duplicatas</Link>}
         <hr />
-        <button onClick={() => supabase.auth.signOut()}><Icon name="out" />Sair</button>
+        <div className="end">
+          <button onClick={() => supabase.auth.signOut()}><Icon name="out" />Sair</button>
+          <div className="themesw" role="group" aria-label="Tema">
+            <button className={theme === 'light' ? 'on' : ''} aria-pressed={theme === 'light'} aria-label="Tema claro" title="Claro" onClick={() => setTheme('light')}><Icon name="sun" /></button>
+            <button className={theme === 'dark' ? 'on' : ''} aria-pressed={theme === 'dark'} aria-label="Tema escuro" title="Escuro" onClick={() => setTheme('dark')}><Icon name="moon" /></button>
+          </div>
+        </div>
       </div>
 
       <main className="page" key={location.pathname}>{children}</main>
