@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { supabase } from '../lib/api';
-import { Lettering, Seg } from '../components/ui';
+import { Icon, Lettering, Seg } from '../components/ui';
 
 const AUTH_ERRORS: [RegExp, string][] = [
   [/invalid login credentials/i, 'E-mail ou senha incorretos.'],
@@ -20,6 +20,7 @@ export default function Login({ recovering }: { recovering: boolean }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -81,8 +82,13 @@ export default function Login({ recovering }: { recovering: boolean }) {
         )}
         {mode !== 'forgot' && (
           <label>{recovering ? 'Nova senha' : 'Senha'}
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6}
-              autoComplete={mode === 'in' && !recovering ? 'current-password' : 'new-password'} />
+            <span className="pw">
+              <input type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6}
+                autoComplete={mode === 'in' && !recovering ? 'current-password' : 'new-password'} />
+              <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Esconder a senha' : 'Mostrar a senha'} aria-pressed={show}>
+                <Icon name={show ? 'eyeoff' : 'eye'} />
+              </button>
+            </span>
           </label>
         )}
         {error && <p className="error" role="alert">{error}</p>}

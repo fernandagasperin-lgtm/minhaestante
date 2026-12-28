@@ -29,6 +29,8 @@ export const ICONS = {
   lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   upload: 'M12 16V5M7 10l5-5 5 5M5 19h14',
   barcode: 'M4 6v12M8 6v12M11 6v12M15 6v12M18 6v12M20.5 6v12',
+  eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  eyeoff: 'M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.9M6.5 6.6A16.6 16.6 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4.6-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2',
   merge: 'M6 4v6a6 6 0 0 0 6 6h6M14 12l4 4-4 4M6 4v16',
 } as const;
 export type IconName = keyof typeof ICONS;
