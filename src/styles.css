@@ -765,3 +765,4 @@ select.sort { width: auto; min-height: 44px; font-size: 13.5px; border-radius: 1
   .logrow time { min-width: 0; }
 }
 @container (max-width: 72px) { .cover .fb b { font-size: 13cqw; overflow-wrap: normal; word-break: normal; hyphens: auto; } }
+button.goal { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
