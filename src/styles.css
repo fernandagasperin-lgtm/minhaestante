@@ -453,3 +453,11 @@ button.it { width: 100%; }
 .invite p { display: grid; gap: 2px; font-size: 14.5px; }
 .invite p span { color: var(--muted); font-size: 13.5px; }
 .invite .btn { flex: none; }
+
+/* Página pública de privacidade */
+.legal { max-width: 640px; margin: 0 auto; padding: 40px 24px 80px; }
+.legal .lettering { width: 120px; color: var(--ink); }
+.legal h1 { font-size: 34px; letter-spacing: -.03em; margin: 34px 0 12px; }
+.legal h2 { font-size: 17px; margin: 28px 0 8px; }
+.legal p, .legal li { line-height: 1.6; }
+.legal ul { padding-left: 20px; display: grid; gap: 8px; }

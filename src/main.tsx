@@ -19,6 +19,7 @@ import ImportPage from './pages/Import';
 import Scan from './pages/Scan';
 import Shelf from './pages/Shelf';
 import Admin from './pages/Admin';
+import Privacy from './pages/Privacy';
 
 const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Início', icon: 'home' },
@@ -122,6 +123,7 @@ function Routed() {
   const { session, me, recovering, needsInvite } = useAuth();
   const location = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
+  if (location.pathname === '/privacidade') return <Privacy />;
   if (needsInvite && !recovering) return <InviteGate />;
   if (!session || !me || recovering) return <Login recovering={recovering} />;
   return (
