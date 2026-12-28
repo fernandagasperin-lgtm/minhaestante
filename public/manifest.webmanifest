@@ -1,11 +1,11 @@
 {
-  "name": "Estante",
-  "short_name": "Estante",
+  "name": "coalé",
+  "short_name": "coalé",
   "description": "O que seus amigos estão lendo.",
   "lang": "pt-BR",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#faf8f4",
-  "theme_color": "#faf8f4",
+  "background_color": "#F3F5F8",
+  "theme_color": "#F3F5F8",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }

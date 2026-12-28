@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { QueryClient, useQuery } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
 import { rpc, supabase, type Me } from './api';
+import { Lettering } from '../components/ui';
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: true } },
@@ -32,6 +33,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Sessão guardada de uma conta que não existe mais: encerra, em vez de travar na entrada.
   const orphan = !!session && me.isSuccess && me.data === null;
   useEffect(() => { if (orphan) supabase.auth.signOut(); }, [orphan]);
-  if (session === undefined || (session && me.isLoading)) return <div className="splash">Estante</div>;
+  if (session === undefined || (session && me.isLoading)) return <div className="splash"><Lettering /></div>;
   return <AuthContext.Provider value={{ session, me: me.data ?? undefined, recovering }}>{children}</AuthContext.Provider>;
 }

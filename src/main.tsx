@@ -1,8 +1,10 @@
-import { StrictMode, useEffect, type ReactNode } from 'react';
+import { StrictMode, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, queryClient, useAuth, useMe } from './lib/auth';
+import { supabase } from './lib/api';
+import { Avatar, Icon, Lettering, Toaster, useMedia, type IconName } from './components/ui';
 import './styles.css';
 import Login from './pages/Login';
 import Home from './pages/Home';
@@ -18,33 +20,99 @@ import Scan from './pages/Scan';
 import Shelf from './pages/Shelf';
 import Admin from './pages/Admin';
 
-const ICONS = {
-  home: 'M4 11.5 12 4l8 7.5V20h-5.5v-5.5h-5V20H4z',
-  search: 'M10.5 4a6.5 6.5 0 1 0 4.1 11.6L19.5 20.5 20.9 19l-4.8-4.9A6.5 6.5 0 0 0 10.5 4Zm0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Z',
-  library: 'M5 4h3v16H5zM10 4h3v16h-3zM15.2 5.2l2.9-.8 3.6 14.6-2.9.8z',
-  profile: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm0 10c4.4 0 8 2.2 8 5v1H4v-1c0-2.8 3.6-5 8-5Z',
-};
+const TABS: { to: string; label: string; icon: IconName }[] = [
+  { to: '/', label: 'Início', icon: 'home' },
+  { to: '/buscar', label: 'Buscar', icon: 'search' },
+  { to: '/biblioteca', label: 'Estante', icon: 'library' },
+  { to: '/perfil', label: 'Perfil', icon: 'user' },
+];
+
+type Theme = 'light' | 'dark';
+function useTheme(): [Theme, (t: Theme) => void] {
+  const [theme, setTheme] = useState<Theme>(() => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'));
+  return [theme, (t) => {
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem('tema', t); } catch { /* sem armazenamento: vale só nesta visita */ }
+    setTheme(t);
+  }];
+}
 
 function Shell({ children }: { children: ReactNode }) {
   const me = useMe();
-  const tabs = [
-    { to: '/', label: 'Início', icon: ICONS.home, badge: me.pending_requests + me.unread_messages },
-    { to: '/buscar', label: 'Buscar', icon: ICONS.search, badge: 0 },
-    { to: '/biblioteca', label: 'Biblioteca', icon: ICONS.library, badge: 0 },
-    { to: '/perfil', label: 'Perfil', icon: ICONS.profile, badge: 0 },
-  ];
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const [menu, setMenu] = useState(false);
+  const [theme, setTheme] = useTheme();
+  const wide = useMedia('(min-width: 721px)');
+  const field = useRef<HTMLInputElement>(null);
+  // No computador, o dock vira o campo de busca. No celular o campo fica no topo da página, longe do teclado.
+  const searching = wide && location.pathname === '/buscar';
+  const q = params.get('q') ?? '';
+  const setQ = (value: string) => {
+    const p = new URLSearchParams(params);
+    if (value) p.set('q', value); else p.delete('q');
+    setParams(p, { replace: true });
+  };
+  useEffect(() => { setMenu(false); }, [location.pathname]);
+  useEffect(() => { if (searching) field.current?.focus(); }, [searching]);
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menu]);
+
   return (
     <div className="shell">
-      <main>{children}</main>
-      <nav className="tabbar" aria-label="Navegação principal">
-        {tabs.map((t) => (
-          <NavLink key={t.to} to={t.to} end={t.to === '/'}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg>
-            <span>{t.label}</span>
-            {t.badge > 0 && <i className="dot" aria-label={`${t.badge} novidades`} />}
-          </NavLink>
-        ))}
+      <header className="top">
+        <Link className="brand" to="/" aria-label="coalé — Início"><Lettering /></Link>
+        <Link className="iconbtn" to="/conversas" aria-label={me.unread_messages > 0 ? `Conversas, ${me.unread_messages} não lidas` : 'Conversas'}>
+          <Icon name="chat" />{me.unread_messages > 0 && <i className="dot" />}
+        </Link>
+        <button className="iconbtn" onClick={() => setMenu(!menu)} aria-label="Menu" aria-expanded={menu}>
+          <Avatar person={me} size={30} />{me.pending_requests > 0 && <i className="dot" />}
+        </button>
+      </header>
+      {menu && <div className="scrim" onClick={() => setMenu(false)} />}
+      <div className={`usermenu ${menu ? 'open' : ''}`} aria-hidden={!menu}>
+        <div className="theme">
+          <button className={theme === 'light' ? 'on' : ''} onClick={() => setTheme('light')}><Icon name="sun" />Claro</button>
+          <button className={theme === 'dark' ? 'on' : ''} onClick={() => setTheme('dark')}><Icon name="moon" />Escuro</button>
+        </div>
+        <hr />
+        <Link to="/perfil"><Icon name="user" />Meu perfil</Link>
+        <Link to="/conexoes"><Icon name="users" />Conexões{me.pending_requests > 0 && <b className="count">{me.pending_requests}</b>}</Link>
+        <Link to="/conversas"><Icon name="chat" />Conversas{me.unread_messages > 0 && <b className="count">{me.unread_messages}</b>}</Link>
+        <Link to="/importar"><Icon name="upload" />Importar livros</Link>
+        <Link to="/ajustes"><Icon name="gear" />Perfil e privacidade</Link>
+        {me.is_admin && <Link to="/admin"><Icon name="merge" />Revisar duplicatas</Link>}
+        <hr />
+        <button onClick={() => supabase.auth.signOut()}><Icon name="out" />Sair</button>
+      </div>
+
+      <main className="page" key={location.pathname}>{children}</main>
+
+      <nav className={`dock ${searching ? 'search' : ''}`} aria-label="Navegação principal">
+        <div className="items">
+          {TABS.map((t) => (
+            <NavLink key={t.to} to={t.to} end={t.to === '/'} className={({ isActive }) => `d ${isActive ? 'on' : ''}`} tabIndex={searching ? -1 : 0}>
+              <Icon name={t.icon} /><span>{t.label}</span>
+            </NavLink>
+          ))}
+        </div>
+        <div className="field">
+          <Icon name="search" />
+          <input ref={field} value={q} onChange={(e) => setQ(e.target.value)} tabIndex={searching ? 0 : -1} enterKeyHint="search" autoComplete="off"
+            placeholder={params.get('aba') === 'pessoas' ? 'Nome ou @usuário' : 'Título, autor ou ISBN'} aria-label="Buscar"
+            onKeyDown={(e) => { if (e.key === 'Escape') navigate('/'); }} />
+          <button className="x" tabIndex={searching ? 0 : -1} aria-label={q ? 'Limpar busca' : 'Fechar busca'}
+            onClick={() => { if (q) { setQ(''); field.current?.focus(); } else navigate('/'); }}>
+            <Icon name="x" />
+          </button>
+        </div>
       </nav>
+      <Toaster />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { supabase } from '../lib/api';
+import { Lettering, Seg } from '../components/ui';
 
 const AUTH_ERRORS: [RegExp, string][] = [
   [/invalid login credentials/i, 'E-mail ou senha incorretos.'],
@@ -13,11 +14,12 @@ const AUTH_ERRORS: [RegExp, string][] = [
 const friendly = (msg: string) => AUTH_ERRORS.find(([re]) => re.test(msg))?.[1] ?? 'Não foi possível concluir. Tente de novo.';
 
 export default function Login({ recovering }: { recovering: boolean }) {
-  const [mode, setMode] = useState<'in' | 'up' | 'forgot'>('in');
+  const [invite, setInvite] = useState(() => new URLSearchParams(window.location.search).get('convite') ?? '');
+  // Quem chega por um link de convite veio criar a conta.
+  const [mode, setMode] = useState<'in' | 'up' | 'forgot'>(() => (invite ? 'up' : 'in'));
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [invite, setInvite] = useState(() => new URLSearchParams(window.location.search).get('convite') ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -52,18 +54,15 @@ export default function Login({ recovering }: { recovering: boolean }) {
 
   return (
     <div className="login">
-      <div className="login-brand">
-        <h1>Estante</h1>
-        <p>Descubra o que seus amigos estão lendo — e converse com eles sobre os livros.</p>
-      </div>
+      <div className="login-brand"><Lettering /></div>
       <form onSubmit={submit} className="form">
         {recovering ? (
           <h2>Crie uma nova senha</h2>
-        ) : mode !== 'forgot' && (
-          <div className="seg" role="tablist">
-            <button type="button" role="tab" aria-selected={mode === 'in'} className={mode === 'in' ? 'on' : ''} onClick={() => setMode('in')}>Entrar</button>
-            <button type="button" role="tab" aria-selected={mode === 'up'} className={mode === 'up' ? 'on' : ''} onClick={() => setMode('up')}>Criar conta</button>
-          </div>
+        ) : mode === 'forgot' ? (
+          <h2>Recuperar senha</h2>
+        ) : (
+          <Seg className="wide" label="Entrar ou criar conta" value={mode} onChange={(m) => { setMode(m); setError(''); setNotice(''); }}
+            options={[{ value: 'in', label: 'Entrar' }, { value: 'up', label: 'Criar conta' }]} />
         )}
         {mode === 'up' && !recovering && (
           <label>Seu nome

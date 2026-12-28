@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState, type PointerEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   bookForApi, rpc, STATUS_VERB, type BookInput, type CatalogHit, type Entry, type Friend, type Patch, type WorkPage,
 } from '../lib/api';
 import { cleanIsbn, displayCover, displayTitle } from '../lib/books';
-import { Avatar, BookActions, Cover, ErrorNote, formatMonth, Header, Loading } from '../components/ui';
+import {
+  Avatar, Avatars, BookActions, Cover, ErrorNote, firstName, formatMonth, Header, Loading, Mark, namesOf, savedMessage, Sheet, toast,
+} from '../components/ui';
 
 const LANG: Record<string, string> = { por: 'português', pt: 'português', eng: 'inglês', en: 'inglês', spa: 'espanhol', es: 'espanhol', ita: 'italiano', it: 'italiano', fre: 'francês', fr: 'francês', ger: 'alemão', de: 'alemão' };
 const lang = (l: string | null) => (l ? LANG[l] ?? l : null);
@@ -17,35 +19,74 @@ function friendLine(f: Friend) {
   return parts.join(' · ');
 }
 
-function FriendRow({ friend, workId }: { friend: Friend; workId: string }) {
+/** A capa inclina sob o cursor; em telas de toque fica parada. */
+function TiltCover({ title, authors, url }: { title: string; authors: string; url: string | null }) {
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse') return;
+    const el = e.currentTarget, r = el.getBoundingClientRect();
+    el.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * 12}deg`);
+    el.style.setProperty('--rx', `${-((e.clientY - r.top) / r.height - 0.5) * 9}deg`);
+  };
+  const leave = (e: PointerEvent<HTMLDivElement>) => { e.currentTarget.style.removeProperty('--rx'); e.currentTarget.style.removeProperty('--ry'); };
+  return <div className="tilt" onPointerMove={move} onPointerLeave={leave}><Cover title={title} authors={authors} url={url} size="lg" /></div>;
+}
+
+function FriendRow({ friend, onAsk }: { friend: Friend; onAsk: () => void }) {
+  return (
+    <div className="row">
+      <Link to={`/u/${friend.username}`} className="row-main">
+        <Avatar person={friend} size={40} />
+        <span>
+          <strong>{friend.display_name}</strong>
+          <span className="line"><Mark state={friend.status ?? 'own'} />{friendLine(friend)}</span>
+        </span>
+      </Link>
+      {friend.can_ask && <button className={`btn small ${friend.status === 'read' ? 'accent' : ''}`} onClick={onAsk}>Perguntar</button>}
+    </div>
+  );
+}
+
+/** Amigos com o livro: quem leu vem primeiro e em destaque; depois quem está lendo, quer ler ou só possui. */
+function Friends({ friends, workId, title }: { friends: Friend[]; workId: string; title: string }) {
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState<Friend | null>(null);
   const [body, setBody] = useState('');
+  useEffect(() => { setBody(''); }, [asking?.id]);
   const ask = useMutation({
-    mutationFn: () => rpc<string>('ask_friend', { p_work: workId, p_to: friend.id, p_body: body }),
+    mutationFn: () => rpc<string>('ask_friend', { p_work: workId, p_to: asking!.id, p_body: body }),
     onSuccess: (id) => navigate(`/conversas/${id}`),
   });
+  if (friends.length === 0) {
+    return <section className="panel ghost"><p className="muted">Nenhuma das pessoas que você segue registrou este livro ainda.</p></section>;
+  }
+  const order = { read: 0, reading: 1, want: 2 };
+  const sorted = [...friends].sort((a, b) => (a.status ? order[a.status] : 3) - (b.status ? order[b.status] : 3));
+  const read = sorted.filter((f) => f.status === 'read');
   return (
-    <div className="friend">
-      <div className="row">
-        <Link to={`/u/${friend.username}`} className="row-main">
-          <Avatar person={friend} />
-          <span><strong>{friend.display_name}</strong><small>{friendLine(friend)}</small></span>
-        </Link>
-        {friend.can_ask && !open && <button className="btn small primary" onClick={() => setOpen(true)}>Perguntar</button>}
+    <section className="panel">
+      <div className="ph">
+        {read.length > 0 ? (
+          <><Avatars people={read} size={34} max={4} /><h2 className="h2">{namesOf(read)} já {read.length > 1 ? 'leram' : 'leu'}</h2></>
+        ) : <h2 className="h2">Nenhum amigo terminou ainda</h2>}
       </div>
-      {open && (
-        <form className="ask" onSubmit={(e) => { e.preventDefault(); ask.mutate(); }}>
-          <textarea value={body} onChange={(e) => setBody(e.target.value)} autoFocus required maxLength={2000} rows={3}
-            placeholder={`O que você quer saber de ${friend.display_name.split(' ')[0]} sobre este livro?`} />
-          <ErrorNote error={ask.error} />
-          <div className="ask-actions">
-            <button type="button" className="btn small" onClick={() => setOpen(false)}>Cancelar</button>
-            <button className="btn small primary" disabled={ask.isPending || !body.trim()}>Enviar</button>
-          </div>
-        </form>
-      )}
-    </div>
+      {sorted.map((f) => <FriendRow key={f.id} friend={f} onAsk={() => setAsking(f)} />)}
+      <Sheet open={!!asking} onClose={() => setAsking(null)} label="Perguntar a um amigo">
+        {asking && (
+          <>
+            <div className="ctx">
+              <Avatar person={asking} size={42} />
+              <p>Perguntar a {firstName(asking)}<span>sobre {title} · {friendLine(asking)}</span></p>
+            </div>
+            <form onSubmit={(e) => { e.preventDefault(); ask.mutate(); }}>
+              <textarea value={body} onChange={(e) => setBody(e.target.value)} autoFocus required maxLength={2000} rows={4}
+                placeholder="O que você quer saber?" aria-label="Sua pergunta" />
+              <ErrorNote error={ask.error} />
+              <button className="btn accent block" disabled={ask.isPending || !body.trim()}>Enviar pergunta</button>
+            </form>
+          </>
+        )}
+      </Sheet>
+    </section>
   );
 }
 
@@ -107,7 +148,7 @@ function Details({ data }: { data: WorkPage }) {
           <form className="form" onSubmit={(e) => { e.preventDefault(); fix.mutate(); }}>
             <label>Título<input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={300} /></label>
             <label>Autor<input value={authors} onChange={(e) => setAuthors(e.target.value)} maxLength={300} /></label>
-            <button className="btn small" disabled={fix.isPending}>{fix.isSuccess ? 'Salvo' : 'Salvar'}</button>
+            <div><button className="btn small" disabled={fix.isPending}>{fix.isSuccess ? 'Salvo' : 'Salvar'}</button></div>
             <ErrorNote error={fix.error} />
           </form>
         </section>
@@ -143,7 +184,8 @@ export default function Work() {
     mutationFn: (patch: Patch) =>
       id ? rpc<Entry | null>('save_entry', { p_work: id, p_patch: patch })
          : rpc<Entry | null>('add_book', { p_book: bookForApi(draft!), p_patch: patch }),
-    onSuccess: (entry) => {
+    onSuccess: (entry, patch) => {
+      toast(savedMessage(patch));
       qc.invalidateQueries();
       if (!id && entry) navigate(`/obra/${entry.work.id}`, { replace: true });
     },
@@ -157,30 +199,33 @@ export default function Work() {
       <>
         <Header back />
         <div className="work">
-          <Cover title={displayTitle(draft) || 'Novo livro'} authors={draft.authors} url={displayCover(draft)} size="lg" />
-          {preview?.manual ? (
-            <div className="form">
-              <label>Título<input value={draft.title} autoFocus maxLength={300} onChange={(e) => setDraft({ ...draft, title: e.target.value })} /></label>
-              <label>Autor<input value={draft.authors} maxLength={300} onChange={(e) => setDraft({ ...draft, authors: e.target.value })} /></label>
-              <label>ISBN <small className="muted">opcional</small>
-                <input value={draft.isbn13 ?? ''} inputMode="numeric" onChange={(e) => setDraft({ ...draft, isbn13: e.target.value })} />
-              </label>
-            </div>
-          ) : (
-            <>
-              <h1>{displayTitle(draft)}</h1>
-              <p className="authors">{draft.authors}{draft.year ? ` · ${draft.year}` : ''}</p>
-            </>
-          )}
-          {ready ? (
-            <BookActions status={null} owned={false} finishedOn={null} isPrivate={false} busy={save.isPending} save={(p) => save.mutate(p)} />
-          ) : <p className="muted">Escreva o título para continuar.</p>}
-          <ErrorNote error={save.error} />
-          {draft.source && draft.source !== 'manual' && (
-            <p className="credit">
-              Dados de {draft.source_url ? <a href={draft.source_url} target="_blank" rel="noreferrer">{draft.source}</a> : draft.source}
-            </p>
-          )}
+          <TiltCover title={displayTitle(draft) || 'Novo livro'} authors={draft.authors} url={displayCover(draft)} />
+          <div className="info">
+            {preview?.manual ? (
+              <div className="form" style={{ maxWidth: 520 }}>
+                <span className="label">Novo livro</span>
+                <label>Título<input value={draft.title} autoFocus maxLength={300} onChange={(e) => setDraft({ ...draft, title: e.target.value })} /></label>
+                <label>Autor<input value={draft.authors} maxLength={300} onChange={(e) => setDraft({ ...draft, authors: e.target.value })} /></label>
+                <label>ISBN <small className="muted">opcional</small>
+                  <input value={draft.isbn13 ?? ''} inputMode="numeric" onChange={(e) => setDraft({ ...draft, isbn13: e.target.value })} />
+                </label>
+              </div>
+            ) : (
+              <>
+                <span className="label">{draft.authors}{draft.year ? ` · ${draft.year}` : ''}</span>
+                <h1 className="h1">{displayTitle(draft)}</h1>
+              </>
+            )}
+            {ready ? (
+              <BookActions status={null} owned={false} finishedOn={null} isPrivate={false} busy={save.isPending} save={(p) => save.mutate(p)} />
+            ) : <p className="muted" style={{ marginTop: 18 }}>Escreva o título para continuar.</p>}
+            <ErrorNote error={save.error} />
+            {draft.source && draft.source !== 'manual' && (
+              <p className="credit">
+                Dados de {draft.source_url ? <a href={draft.source_url} target="_blank" rel="noreferrer">{draft.source}</a> : draft.source}
+              </p>
+            )}
+          </div>
         </div>
       </>
     );
@@ -195,23 +240,18 @@ export default function Work() {
     <>
       <Header back />
       <div className="work">
-        <Cover title={shown.title} authors={work.authors} url={shown.cover_url} size="lg" />
-        <h1>{shown.title}</h1>
-        <p className="authors">{work.authors}{work.year ? ` · ${work.year}` : ''}</p>
-        {work.original_title !== shown.title && <p className="muted small">Título original: {work.original_title}</p>}
-        <BookActions status={mine?.status ?? null} owned={mine?.owned ?? false} finishedOn={mine?.finished_on ?? null}
-          isPrivate={mine?.private ?? false} busy={save.isPending} save={(p) => save.mutate(p)} />
-        <ErrorNote error={save.error} />
+        <TiltCover title={shown.title} authors={work.authors} url={shown.cover_url} />
+        <div className="info">
+          <span className="label">{work.authors}{work.year ? ` · ${work.year}` : ''}</span>
+          <h1 className="h1">{shown.title}</h1>
+          {work.original_title !== shown.title && <p className="muted small orig">Título original: {work.original_title}</p>}
+          <BookActions status={mine?.status ?? null} owned={mine?.owned ?? false} finishedOn={mine?.finished_on ?? null}
+            isPrivate={mine?.private ?? false} busy={save.isPending} save={(p) => save.mutate(p)} />
+          <ErrorNote error={save.error} />
+          <Friends friends={friends} workId={work.id} title={shown.title} />
+          <Details data={page.data} />
+        </div>
       </div>
-
-      <section className="block">
-        <h3 className="section">Amigos</h3>
-        {friends.length === 0 ? (
-          <p className="muted pad">Nenhuma das pessoas que você segue registrou este livro ainda.</p>
-        ) : friends.map((f) => <FriendRow key={f.id} friend={f} workId={work.id} />)}
-      </section>
-
-      <Details data={page.data} />
     </>
   );
 }

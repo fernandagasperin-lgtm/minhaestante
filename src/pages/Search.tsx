@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { rpc, STATUS_LABEL, type BookInput, type CatalogHit, type Person, type Status } from '../lib/api';
+import { rpc, type BookInput, type CatalogHit, type Person, type Status, type WorkPage } from '../lib/api';
 import { cleanIsbn, displayCover, displayTitle, hasGoogle, lookupIsbn, searchExternal } from '../lib/books';
-import { Cover, ErrorNote, FollowButton, Loading, PersonRow } from '../components/ui';
+import { Avatars, Cover, ErrorNote, FollowButton, Icon, Loading, Mark, namesOf, PersonRow, SHORT_LABEL, useMedia } from '../components/ui';
 
 function useDebounced<T>(value: T, ms: number) {
   const [v, setV] = useState(value);
@@ -13,20 +13,37 @@ function useDebounced<T>(value: T, ms: number) {
 
 type Match = { work_id: string; friends: number; my_status: Status | null } | null;
 
-function BookRow({ title, authors, cover, friends, status, onClick }: {
-  title: string; authors: string; cover: string | null; friends: number; status: Status | null; onClick: () => void;
+/**
+ * Quem, entre os amigos, tem o livro — separando quem leu de quem está lendo, quer ler ou só possui.
+ * Usa a mesma consulta da página do livro, então respeita as mesmas regras de privacidade.
+ */
+function FriendLines({ workId, count }: { workId: string; count: number }) {
+  const page = useQuery({ queryKey: ['work', workId], queryFn: () => rpc<WorkPage>('get_work', { p_work: workId }) });
+  const friends = page.data?.friends;
+  if (!friends) return <div className="soc minor"><span>{count === 1 ? '1 amigo' : `${count} amigos`}</span></div>;
+  const read = friends.filter((f) => f.status === 'read');
+  const reading = friends.filter((f) => f.status === 'reading');
+  const want = friends.filter((f) => f.status === 'want');
+  const own = friends.filter((f) => !f.status && f.owned);
+  return (
+    <>
+      {read.length > 0 && <div className="soc"><Avatars people={read} size={22} /><span><b>{namesOf(read)}</b> {read.length > 1 ? 'leram' : 'leu'}</span></div>}
+      {reading.length > 0 && <div className="soc minor"><Mark state="reading" /><span>{namesOf(reading)} {reading.length > 1 ? 'estão lendo' : 'está lendo'}</span></div>}
+      {want.length > 0 && <div className="soc minor"><Mark state="want" /><span>{namesOf(want)} {want.length > 1 ? 'querem ler' : 'quer ler'}</span></div>}
+      {own.length > 0 && <div className="soc minor"><Mark state="own" /><span>{namesOf(own)} {own.length > 1 ? 'têm o livro' : 'tem o livro'}</span></div>}
+    </>
+  );
+}
+
+function BookTile({ title, authors, cover, friends, status, workId, onClick }: {
+  title: string; authors: string; cover: string | null; friends: number; status: Status | null; workId?: string; onClick: () => void;
 }) {
   return (
-    <button className="row book-row" onClick={onClick}>
-      <Cover title={title} authors={authors} url={cover} size="sm" />
-      <span className="row-text">
-        <strong>{title}</strong>
-        <small>{authors}</small>
-        <span className="chips">
-          {friends > 0 && <span className="chip accent">{friends === 1 ? '1 amigo' : `${friends} amigos`}</span>}
-          {status && <span className="chip">{STATUS_LABEL[status]}</span>}
-        </span>
-      </span>
+    <button className="it tile" onClick={onClick}>
+      <Cover title={title} authors={authors} url={cover} />
+      <span className="meta"><b>{title}</b><span>{authors}</span></span>
+      {friends > 0 && workId && <FriendLines workId={workId} count={friends} />}
+      {status && <div className="soc you"><span>Você: {SHORT_LABEL[status].toLowerCase()}</span></div>}
     </button>
   );
 }
@@ -58,33 +75,40 @@ function Books({ q }: { q: string }) {
 
   if (term.length < 2) {
     return (
-      <div className="pad stack">
-        <p className="muted">Procure por título, autor ou ISBN.</p>
-        <Link to="/escanear" className="btn">Ler código de barras</Link>
-        <Link to="/importar" className="btn">Importar vários livros</Link>
+      <div className="chips">
+        <Link to="/escanear" className="btn"><Icon name="barcode" />Ler código de barras</Link>
+        <Link to="/importar" className="btn"><Icon name="upload" />Importar vários livros</Link>
       </div>
     );
   }
   const manual = () => navigate('/livro', { state: { book: { title: isbn ? '' : term, authors: '', isbn13: isbn, source: 'manual' } satisfies BookInput, manual: true } });
+  const canAskMore = local.isSuccess && local.data.length > 0 && askedOutside !== term && !outside.data;
+  const canManual = local.isSuccess && (!wantOutside || outside.isFetched);
 
   return (
     <>
       {local.isLoading && <Loading />}
       <ErrorNote error={local.error} />
-      {local.data?.map((w) => (
-        <BookRow key={w.id} title={w.title} authors={w.authors} cover={w.cover_url} friends={w.friends} status={w.my_status}
-          onClick={() => navigate(`/obra/${w.id}`)} />
-      ))}
+      {local.data && local.data.length > 0 && (
+        <div className="grid start">
+          {local.data.map((w) => (
+            <BookTile key={w.id} title={w.title} authors={w.authors} cover={w.cover_url} friends={w.friends} status={w.my_status} workId={w.id}
+              onClick={() => navigate(`/obra/${w.id}`)} />
+          ))}
+        </div>
+      )}
 
-      {outside.isFetching && <p className="muted center pad">Procurando em outras fontes…</p>}
+      {outside.isFetching && <p className="muted pad" role="status">Procurando em outras fontes…</p>}
       {outside.data && outside.data.length > 0 && (
         <>
-          {local.data && local.data.length > 0 && <h3 className="section">Mais resultados</h3>}
-          {outside.data.map(({ book, match }, i) => (
-            <BookRow key={i} title={displayTitle(book)} authors={book.authors} cover={displayCover(book)}
-              friends={match?.friends ?? 0} status={match?.my_status ?? null}
-              onClick={() => (match ? navigate(`/obra/${match.work_id}`) : navigate('/livro', { state: { book } }))} />
-          ))}
+          {local.data && local.data.length > 0 && <h3 className="section sub-head">Mais resultados</h3>}
+          <div className="grid start">
+            {outside.data.map(({ book, match }, i) => (
+              <BookTile key={i} title={displayTitle(book)} authors={book.authors} cover={displayCover(book)}
+                friends={match?.friends ?? 0} status={match?.my_status ?? null} workId={match?.work_id}
+                onClick={() => (match ? navigate(`/obra/${match.work_id}`) : navigate('/livro', { state: { book } }))} />
+            ))}
+          </div>
           <p className="credit">
             Dados de{' '}
             {[...new Set(outside.data.map((x) => x.book.source))].join(', ')}
@@ -92,19 +116,18 @@ function Books({ q }: { q: string }) {
           </p>
         </>
       )}
-      {outside.isError && <p className="muted center pad">As fontes externas não responderam agora. Você pode cadastrar o livro manualmente.</p>}
+      {outside.isError && <p className="muted pad">As fontes externas não responderam agora. Você pode cadastrar o livro manualmente.</p>}
+      {!hasGoogle && outside.isFetched && outside.data?.length === 0 && (
+        <p className="muted pad">Nada encontrado. Cadastre o livro você mesmo — leva poucos segundos.</p>
+      )}
 
-      <div className="pad stack">
-        {local.isSuccess && local.data.length > 0 && askedOutside !== term && !outside.data && (
-          <button className="btn" onClick={() => setAskedOutside(term)}>Não é nenhum desses? Procurar mais</button>
-        )}
-        {local.isSuccess && (!wantOutside || outside.isFetched) && (
-          <button className="btn" onClick={manual}>Cadastrar manualmente</button>
-        )}
-        {!hasGoogle && outside.isFetched && outside.data?.length === 0 && (
-          <p className="muted center">Nada encontrado. Cadastre o livro você mesmo — leva poucos segundos.</p>
-        )}
-      </div>
+      {(canAskMore || canManual) && (
+        <div className="outside">
+          <span>{canAskMore ? 'Não é nenhum desses?' : 'Não achou o livro?'}</span>
+          {canAskMore && <button className="btn small" onClick={() => setAskedOutside(term)}><Icon name="search" />Procurar mais</button>}
+          {canManual && <button className="btn small line" onClick={manual}><Icon name="plus" />Cadastrar manualmente</button>}
+        </div>
+      )}
     </>
   );
 }
@@ -115,19 +138,20 @@ function People({ q }: { q: string }) {
     queryKey: ['people', term], enabled: term.length >= 2,
     queryFn: () => rpc<Person[]>('search_people', { p_q: term }),
   });
-  if (term.length < 2) return <p className="muted pad">Procure pelo nome ou pelo @usuário de quem você conhece.</p>;
+  if (term.length < 2) return <p className="muted">Procure pelo nome ou pelo @usuário de quem você conhece.</p>;
   return (
-    <>
+    <div className="list">
       {people.isLoading && <Loading />}
       <ErrorNote error={people.error} />
-      {people.data?.length === 0 && <p className="muted center pad">Ninguém encontrado com esse nome.</p>}
+      {people.data?.length === 0 && <p className="muted pad">Ninguém encontrado com esse nome.</p>}
       {people.data?.map((p) => <PersonRow key={p.id} person={p}><FollowButton person={p} /></PersonRow>)}
-    </>
+    </div>
   );
 }
 
 export default function Search() {
   const [params, setParams] = useSearchParams();
+  const wide = useMedia('(min-width: 721px)');
   const tab = params.get('aba') === 'pessoas' ? 'pessoas' : 'livros';
   const q = params.get('q') ?? '';
   const set = (next: { q?: string; aba?: string }) => {
@@ -138,14 +162,21 @@ export default function Search() {
   };
   return (
     <>
-      <div className="searchbar">
-        <input type="search" value={q} onChange={(e) => set({ q: e.target.value })} autoFocus
-          placeholder={tab === 'livros' ? 'Título, autor ou ISBN' : 'Nome ou @usuário'} aria-label="Buscar" />
-        <div className="seg">
-          <button className={tab === 'livros' ? 'on' : ''} onClick={() => set({ aba: 'livros' })}>Livros</button>
-          <button className={tab === 'pessoas' ? 'on' : ''} onClick={() => set({ aba: 'pessoas' })}>Pessoas</button>
+      <div className="head">
+        <h1 className="h1">{q.trim() ? <><span className="muted">Busca por</span> “{q.trim()}”</> : tab === 'livros' ? 'Encontre um livro' : 'Encontre pessoas'}</h1>
+        <div className="chips">
+          <button className={`chip ${tab === 'livros' ? 'on' : ''}`} aria-pressed={tab === 'livros'} onClick={() => set({ aba: 'livros' })}>Livros</button>
+          <button className={`chip ${tab === 'pessoas' ? 'on' : ''}`} aria-pressed={tab === 'pessoas'} onClick={() => set({ aba: 'pessoas' })}>Pessoas</button>
         </div>
       </div>
+      {/* No computador o campo é o próprio dock; no celular fica aqui em cima, longe do teclado. */}
+      {!wide && (
+        <div className="searchbar">
+          <Icon name="search" />
+          <input type="search" value={q} onChange={(e) => set({ q: e.target.value })} autoFocus enterKeyHint="search"
+            placeholder={tab === 'livros' ? 'Título, autor ou ISBN' : 'Nome ou @usuário'} aria-label="Buscar" />
+        </div>
+      )}
       {tab === 'livros' ? <Books q={q} /> : <People q={q} />}
     </>
   );

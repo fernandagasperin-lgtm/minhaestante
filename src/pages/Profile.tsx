@@ -1,61 +1,60 @@
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { rpc, supabase, type Entry, type Profile } from '../lib/api';
+import { rpc, type Entry, type Profile } from '../lib/api';
 import { useMe } from '../lib/auth';
-import { Avatar, ErrorNote, FollowButton, Header, Loading } from '../components/ui';
+import { Avatar, ErrorNote, FollowButton, Header, Icon, Loading, Slots } from '../components/ui';
 import { Shelves } from './Library';
 
-const VISIBILITY = { public: 'Perfil público', friends: 'Só para amigos aprovados', private: 'Perfil privado' };
+const VISIBILITY = { public: 'perfil público', friends: 'só amigos aprovados', private: 'perfil privado' };
 
 export default function ProfilePage() {
   const me = useMe();
   const params = useParams();
   const username = params.username ?? me.username;
   const profile = useQuery({ queryKey: ['profile', username], queryFn: () => rpc<Profile>('get_profile', { p_username: username }) });
-  const library = useQuery({
-    queryKey: ['library', username], enabled: !!profile.data?.can_view,
-    queryFn: () => rpc<Entry[] | null>('library', { p_username: username }),
-  });
   const p = profile.data;
+  const library = useQuery({
+    queryKey: ['library', p?.is_me ? 'me' : username], enabled: !!p?.can_view,
+    queryFn: () => (p!.is_me ? rpc<Entry[]>('library') : rpc<Entry[] | null>('library', { p_username: username })),
+  });
 
   return (
     <>
-      <Header back={!!params.username} title="" />
+      {params.username && <Header back title="" />}
       {profile.isLoading && <Loading />}
       <ErrorNote error={profile.error} />
       {p && (
         <>
-          <div className="profile">
-            <Avatar person={p} size={72} />
-            <h1>{p.display_name}</h1>
-            <p className="muted">@{p.username}</p>
-            {p.bio && <p className="bio">{p.bio}</p>}
-            <p className="stats">
-              {p.counts && <><b>{p.counts.read}</b> lidos · </>}
-              <b>{p.followers}</b> {p.followers === 1 ? 'seguidor' : 'seguidores'} · <b>{p.following}</b> seguindo
-            </p>
-            {p.is_me ? (
-              <div className="stack">
-                <p className="muted small">{VISIBILITY[p.visibility]}</p>
-                <div className="menu">
-                  <Link to="/conexoes">Conexões{me.pending_requests > 0 && <b className="count">{me.pending_requests}</b>}</Link>
-                  <Link to="/conversas">Conversas{me.unread_messages > 0 && <b className="count">{me.unread_messages}</b>}</Link>
-                  <Link to="/importar">Importar livros</Link>
-                  <Link to="/ajustes">Perfil e privacidade</Link>
-                  {me.is_admin && <Link to="/admin">Revisar duplicatas</Link>}
-                  <button onClick={() => supabase.auth.signOut()}>Sair</button>
-                </div>
+          <section className="prof">
+            <Avatar person={p} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h1 className="h1">{p.display_name}</h1>
+              <div className="handle">
+                @{p.username}
+                {p.is_me && <> · <Icon name="lock" /> {VISIBILITY[p.visibility]}</>}
+                {!p.is_me && p.follows_me === 'accepted' && ' · segue você'}
               </div>
-            ) : (
-              <>
-                <FollowButton person={p} />
-                {p.follows_me === 'accepted' && <p className="muted small">Segue você</p>}
-              </>
-            )}
-          </div>
+              {p.bio && <p className="bio">{p.bio}</p>}
+              <p className="stats">
+                {p.counts && <span><b>{p.counts.read}</b> lidos</span>}
+                <span><b>{p.following}</b> seguindo</span>
+                <span><b>{p.followers}</b> {p.followers === 1 ? 'seguidor' : 'seguidores'}</span>
+              </p>
+              <div className="acts">
+                {p.is_me ? (
+                  <>
+                    <Link to="/ajustes" className="btn small">Editar perfil</Link>
+                    <Link to="/conexoes" className="btn small line">
+                      <Icon name="users" />Conexões{me.pending_requests > 0 && <b className="count">{me.pending_requests}</b>}
+                    </Link>
+                  </>
+                ) : <FollowButton person={p} />}
+              </div>
+            </div>
+          </section>
 
           {!p.is_me && !p.can_view && (
-            <p className="muted center pad">
+            <p className="muted pad" style={{ maxWidth: '46ch' }}>
               {p.visibility === 'private'
                 ? 'Esta pessoa mantém a biblioteca privada.'
                 : p.i_follow === 'pending'
@@ -64,7 +63,9 @@ export default function ProfilePage() {
             </p>
           )}
           {library.isLoading && <Loading />}
-          {library.data && !p.is_me && <Shelves entries={library.data} withCommon />}
+          <ErrorNote error={library.error} />
+          {library.data && library.data.length === 0 && (p.is_me ? <Slots /> : <p className="muted pad">Nenhum livro na estante ainda.</p>)}
+          {library.data && library.data.length > 0 && <Shelves entries={library.data} owner={p.is_me ? undefined : p} />}
         </>
       )}
     </>

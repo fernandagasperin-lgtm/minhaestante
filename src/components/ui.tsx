@@ -1,48 +1,203 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { rpc, STATUS_LABEL, type Patch, type Person, type Status, type WorkCard } from '../lib/api';
+import { rpc, type Patch, type Person, type Status, type WorkCard } from '../lib/api';
 
-const PAPERS = ['#e9e1d3', '#dfe5dc', '#e6dcdc', '#dbe2e8', '#ece4c9', '#e3dde9'];
+/* Ícones de traço único, no estilo Lucide (licença ISC). */
+export const ICONS = {
+  home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
+  search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3',
+  library: 'M5 4v16M10 4v16M15 5l4 15',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.9A8 8 0 1 1 21 12z',
+  plus: 'M12 5v14M5 12h14',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  x: 'M6 6l12 12M18 6 6 18',
+  back: 'M15 5l-7 7 7 7',
+  up: 'M12 19V5M6 11l6-6 6 6',
+  open: 'M12 7c-2-1.4-4.6-2-8-2v13c3.4 0 6 .6 8 2 2-1.4 4.6-2 8-2V5c-3.4 0-6 .6-8 2zM12 7v13',
+  mark: 'M6 4h12v17l-6-4.5L6 21z',
+  box: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
+  sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  moon: 'M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z',
+  gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1.5-2-3.4-2.3.9-1.7-1L14.6 4h-4l-.4 2.5-1.7 1-2.3-.9-2 3.4L6 12l-1.8 1.5 2 3.4 2.3-.9 1.7 1 .4 2.5h4l.4-2.5 1.7-1 2.3.9 2-3.4z',
+  users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8',
+  out: 'M9 4H5v16h4M16 8l4 4-4 4M20 12H9',
+  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  dense: 'M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  upload: 'M12 16V5M7 10l5-5 5 5M5 19h14',
+  barcode: 'M4 6v12M8 6v12M11 6v12M15 6v12M18 6v12M20.5 6v12',
+  merge: 'M6 4v6a6 6 0 0 0 6 6h6M14 12l4 4-4 4M6 4v16',
+} as const;
+export type IconName = keyof typeof ICONS;
 
-/** Capa do livro. Sem imagem, vira uma capa tipográfica — nunca um buraco vazio. */
-export function Cover({ title, authors, url, size }: { title: string; authors?: string; url?: string | null; size?: 'sm' | 'lg' }) {
-  const [broken, setBroken] = useState(false);
-  const hash = [...title].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+export function Icon({ name, className }: { name: IconName; className?: string }) {
+  return <svg className={`ico ${className ?? ''}`} viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>;
+}
+
+/**
+ * Lettering da coalé. Traço único de 6 unidades; as curvas ultrapassam levemente
+ * a linha de base e a altura-x em relação às hastes (compensação óptica), as
+ * terminações do "c" e do "e" abrem no mesmo ângulo e o acento alinha com o topo do "l".
+ */
+export function Lettering({ className }: { className?: string }) {
   return (
-    <div className={`cover ${size ?? ''}`} style={{ background: PAPERS[hash % PAPERS.length] }}>
-      {url && !broken ? (
-        <img src={url} alt={`Capa de ${title}`} loading="lazy" onError={() => setBroken(true)} />
-      ) : (
-        <div className="cover-type">
-          <strong>{title}</strong>
-          {authors && <span>{authors}</span>}
-        </div>
-      )}
-    </div>
+    <svg className={`lettering ${className ?? ''}`} viewBox="0 0 173 58" role="img" aria-label="coalé" xmlns="http://www.w3.org/2000/svg">
+      <g fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="butt">
+        <path d="M32.61 26.15A16 16 0 1 0 32.61 45.85" />
+        <circle cx="57" cy="36" r="16" />
+        <circle cx="98.2" cy="36" r="16" />
+        <path d="M114.2 17.6V54.4M126.6 4V54.4" />
+        <path d="M165.61 45.85A16 16 0 1 1 169 36H137" />
+      </g>
+      <path fill="currentColor" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" d="M149 11.5H156L163 4.5H156Z" />
+    </svg>
   );
 }
 
-export function Avatar({ person, size = 36 }: { person: Pick<Person, 'display_name' | 'avatar_url'>; size?: number }) {
-  const initials = person.display_name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+export function useMedia(query: string) {
+  const [match, setMatch] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const m = window.matchMedia(query);
+    const on = () => setMatch(m.matches);
+    on(); m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, [query]);
+  return match;
+}
+
+const hashOf = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+/** Capa na proporção real da imagem. Sem imagem, vira uma lombada tipográfica — nunca um buraco vazio. */
+export function Cover({ title, authors, url, size }: { title: string; authors?: string; url?: string | null; size?: 'sm' | 'lg' }) {
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const [broken, setBroken] = useState<string | null>(null);
+  const none = !url || broken === url;
   return (
-    <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.38 }} aria-hidden="true">
+    <span className={`cover ${size ?? ''} nc${hashOf(title) % 4} ${none ? 'none' : loaded === url ? 'has' : ''}`}>
+      {none ? (
+        <span className="fb">{authors && <em>{authors}</em>}<b>{title}</b></span>
+      ) : (
+        <img src={url} alt={`Capa de ${title}`} loading="lazy" onError={() => setBroken(url)}
+          onLoad={(e) => (e.currentTarget.naturalWidth < 10 ? setBroken(url) : setLoaded(url))} />
+      )}
+    </span>
+  );
+}
+
+export function Avatar({ person, size }: { person: Pick<Person, 'display_name' | 'avatar_url'>; size?: number }) {
+  const initials = person.display_name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  const style = { '--h': hashOf(person.display_name) % 360, ...(size ? { '--s': `${size}px` } : {}) } as React.CSSProperties;
+  return (
+    <span className="av" style={style} aria-hidden="true">
       {person.avatar_url ? <img src={person.avatar_url} alt="" /> : initials}
     </span>
   );
 }
 
+export function Avatars({ people, size = 24, max = 3 }: { people: Pick<Person, 'id' | 'display_name' | 'avatar_url'>[]; size?: number; max?: number }) {
+  return (
+    <span className="avs" style={{ '--s': `${size}px` } as React.CSSProperties}>
+      {people.slice(0, max).map((p) => <Avatar key={p.id} person={p} size={size} />)}
+      {people.length > max && <span className="av more">+{people.length - max}</span>}
+    </span>
+  );
+}
+
+export const firstName = (p: Pick<Person, 'display_name'>) => p.display_name.split(/\s+/)[0];
+export const namesOf = (people: Pick<Person, 'display_name'>[]) =>
+  people.length === 1 ? firstName(people[0])
+    : people.length === 2 ? `${firstName(people[0])} e ${firstName(people[1])}`
+    : `${firstName(people[0])}, ${firstName(people[1])} e mais ${people.length - 2}`;
+
+const MARK_ICON: Record<Status | 'own', IconName> = { read: 'check', reading: 'open', want: 'mark', own: 'box' };
+/** Sinal do estado de leitura. Sempre acompanha texto; nunca é a única informação. */
+export function Mark({ state }: { state: Status | 'own' }) {
+  return <span className={`mark ${state}`}><Icon name={MARK_ICON[state]} /></span>;
+}
+export const SHORT_LABEL: Record<Status, string> = { read: 'Já li', reading: 'Lendo', want: 'Quero ler' };
+export const statusIcon = (s: Status | null): IconName => (s ? MARK_ICON[s] : 'plus');
+
+/** Seletor segmentado com o marcador que desliza até a opção escolhida. */
+export function Seg<T extends string>({ options, value, onChange, className, label, disabled }: {
+  options: { value: T; label: ReactNode; count?: number; title?: string }[]; value: T | null; onChange: (v: T) => void;
+  className?: string; label?: string; disabled?: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [thumb, setThumb] = useState<{ x: number; w: number } | null>(null);
+  const key = options.map((o) => `${o.value}${o.count ?? ''}`).join();
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const on = el.querySelector<HTMLElement>('button.on');
+      setThumb(on ? { x: on.offsetLeft, w: on.offsetWidth } : null);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [value, key]);
+  return (
+    <div ref={ref} className={`seg ${className ?? ''}`} role="group" aria-label={label}>
+      <span className="thumb" style={thumb ? { width: thumb.w, transform: `translateX(${thumb.x}px)` } : { opacity: 0 }} />
+      {options.map((o) => (
+        <button key={o.value} type="button" className={value === o.value ? 'on' : ''} aria-pressed={value === o.value}
+          aria-label={o.title} disabled={disabled} onClick={() => onChange(o.value)}>
+          {o.label}{o.count != null && <small className="num">{o.count}</small>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Diálogo no computador, folha inferior no celular. */
+export function Sheet({ open, onClose, children, label }: { open: boolean; onClose: () => void; children: ReactNode; label: string }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+  return createPortal(
+    <>
+      <div className={`veil ${open ? 'open' : ''}`} onClick={onClose} />
+      <div className={`sheet ${open ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label={label} aria-hidden={!open}>
+        <div className="grab" />
+        {open && children}
+      </div>
+    </>,
+    document.body,
+  );
+}
+
+/** Confirmação compacta, logo acima da navegação. */
+export const toast = (message: string) => window.dispatchEvent(new CustomEvent('coale:toast', { detail: message }));
+export function Toaster() {
+  const [msg, setMsg] = useState('');
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const on = (e: Event) => {
+      setMsg((e as CustomEvent<string>).detail); setShow(true);
+      clearTimeout(timer); timer = setTimeout(() => setShow(false), 2000);
+    };
+    window.addEventListener('coale:toast', on);
+    return () => { window.removeEventListener('coale:toast', on); clearTimeout(timer); };
+  }, []);
+  return <div className={`toast ${show ? 'show' : ''}`} role="status"><i><Icon name="check" /></i><span>{msg}</span></div>;
+}
+
+/** Cabeçalho de página interna: voltar, título e ação. */
 export function Header({ title, back, action }: { title?: string; back?: boolean; action?: ReactNode }) {
   const navigate = useNavigate();
   return (
-    <header className="header">
-      {back && (
-        <button className="icon-btn" onClick={() => navigate(-1)} aria-label="Voltar">
-          <svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        </button>
-      )}
-      <h1>{title}</h1>
-      <div className="header-action">{action}</div>
+    <header className="head sub">
+      {back && <button className="iconbtn" onClick={() => navigate(-1)} aria-label="Voltar"><Icon name="back" /></button>}
+      <h1 className="h2">{title}</h1>
+      <div className="head-action">{action}</div>
     </header>
   );
 }
@@ -56,19 +211,31 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   );
 }
 
-export const Loading = () => <p className="muted center pad">Carregando…</p>;
+/** Lugares vazios na estante; o primeiro convida a adicionar. */
+export function Slots({ count = 6, to = '/buscar' }: { count?: number; to?: string }) {
+  return (
+    <div className="slots">
+      <Link className="slot add" to={to} aria-label="Adicionar um livro"><Icon name="plus" /></Link>
+      {Array.from({ length: count - 1 }, (_, i) => <div key={i} className="slot" />)}
+    </div>
+  );
+}
+
+export const Loading = () => <p className="muted pad" role="status">Carregando…</p>;
 export const ErrorNote = ({ error }: { error: unknown }) =>
   error ? <p className="error" role="alert">{error instanceof Error ? error.message : 'Algo deu errado.'}</p> : null;
 
-/** Grade de capas. */
-export function BookGrid({ books }: { books: { work: WorkCard; badge?: string | null }[] }) {
+/** Grade de capas simples. */
+export function BookGrid({ books, start }: { books: { work: WorkCard; note?: string | null; tag?: ReactNode }[]; start?: boolean }) {
   return (
-    <div className="grid">
-      {books.map(({ work, badge }) => (
-        <Link key={work.id} to={`/obra/${work.id}`} className="grid-item">
-          <Cover title={work.title} authors={work.authors} url={work.cover_url} />
-          {badge && <span className="chip over">{badge}</span>}
-          <span className="grid-title">{work.title}</span>
+    <div className={`grid ${start ? 'start' : ''}`}>
+      {books.map(({ work, note, tag }) => (
+        <Link key={work.id} to={`/obra/${work.id}`} className="it">
+          <span className="wrap">
+            <Cover title={work.title} authors={work.authors} url={work.cover_url} />
+            {tag}
+          </span>
+          <span className="meta"><b>{work.title}</b><span>{note ?? work.authors}</span></span>
         </Link>
       ))}
     </div>
@@ -79,7 +246,7 @@ export function PersonRow({ person, children, note }: { person: Person; children
   return (
     <div className="row">
       <Link to={`/u/${person.username}`} className="row-main">
-        <Avatar person={person} />
+        <Avatar person={person} size={40} />
         <span>
           <strong>{person.display_name}</strong>
           <small>{note ?? `@${person.username}`}</small>
@@ -100,7 +267,7 @@ export function FollowButton({ person }: { person: Person }) {
   return (
     <button className={`btn small ${person.i_follow ? '' : 'primary'}`} disabled={follow.isPending} onClick={() => follow.mutate()}
       title={person.i_follow ? 'Toque para deixar de seguir' : undefined}>
-      {label}
+      {person.i_follow === 'accepted' && <Icon name="check" />}{label}
     </button>
   );
 }
@@ -118,35 +285,40 @@ export function BookActions({ status, owned, finishedOn, isPrivate, save, busy }
   const inLibrary = !!status || owned;
   return (
     <div className="actions">
-      <div className="seg" role="group" aria-label="Situação de leitura">
-        {(['read', 'reading', 'want'] as Status[]).map((s) => (
-          <button key={s} className={status === s ? 'on' : ''} disabled={busy} aria-pressed={status === s}
-            onClick={() => save({ status: status === s ? null : s })}>
-            {STATUS_LABEL[s]}
-          </button>
-        ))}
+      <div className="main">
+        <Seg label="Situação de leitura" value={status} disabled={busy}
+          options={(['read', 'reading', 'want'] as Status[]).map((s) => ({ value: s, label: SHORT_LABEL[s] }))}
+          onChange={(s) => save({ status: status === s ? null : s })} />
+        <label className={`toggle ${owned ? 'on' : ''}`}>
+          <input type="checkbox" checked={owned} disabled={busy} onChange={(e) => save({ owned: e.target.checked })} />
+          <span className="box"><Icon name="check" /></span>Tenho
+        </label>
       </div>
-      <label className="check">
-        <input type="checkbox" checked={owned} disabled={busy} onChange={(e) => save({ owned: e.target.checked })} />
-        Tenho este livro
-      </label>
       {status === 'read' && (
         <div className="finished">
           <span>Terminei em</span>
           <input type="date" value={finishedOn ?? ''} max={today()} disabled={busy} aria-label="Data de conclusão"
             onChange={(e) => save({ finished_on: e.target.value || null })} />
           {!finishedOn && <button className="link" disabled={busy} onClick={() => save({ finished_on: today() })}>hoje</button>}
-          <small className="muted">opcional</small>
+          <small>opcional</small>
         </div>
       )}
       {inLibrary && (
-        <label className="check subtle">
+        <label className={`toggle quiet ${isPrivate ? 'on' : ''}`}>
           <input type="checkbox" checked={isPrivate} disabled={busy} onChange={(e) => save({ private: e.target.checked })} />
-          Esconder este livro dos outros
+          <span className="box"><Icon name="check" /></span>Esconder este livro dos outros
         </label>
       )}
     </div>
   );
+}
+
+/** Mensagem curta para a confirmação depois de salvar. */
+export function savedMessage(patch: Patch) {
+  if ('status' in patch) return patch.status ? { read: 'Marcado como lido', reading: 'Marcado como Lendo', want: 'Na lista Quero ler' }[patch.status] : 'Estado removido';
+  if ('owned' in patch) return patch.owned ? 'Você tem este livro' : 'Tirado dos seus livros';
+  if ('private' in patch) return patch.private ? 'Livro escondido dos outros' : 'Livro visível de novo';
+  return 'Salvo';
 }
 
 export const timeAgo = (iso: string) => {

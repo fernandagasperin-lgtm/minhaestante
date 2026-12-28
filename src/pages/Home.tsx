@@ -1,68 +1,120 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { rpc, STATUS_VERB, type FeedItem } from '../lib/api';
+import { rpc, STATUS_VERB, type Entry, type FeedItem } from '../lib/api';
 import { useMe } from '../lib/auth';
-import { Avatar, Cover, Empty, ErrorNote, Loading, timeAgo } from '../components/ui';
+import { Avatar, Avatars, Cover, ErrorNote, firstName, Icon, Loading, Mark, namesOf, Slots, timeAgo } from '../components/ui';
+
+const MINE = { read: 'Você também leu', reading: 'Você está lendo', want: 'Está na sua lista' };
 
 export default function Home() {
   const me = useMe();
   const feed = useQuery({ queryKey: ['feed'], queryFn: () => rpc<FeedItem[]>('feed') });
+  const items = feed.data ?? [];
+  const quiet = feed.isSuccess && items.length === 0;
+  // Só para escolher o convite certo quando ainda não há atividade.
+  const library = useQuery({ queryKey: ['library', 'me'], queryFn: () => rpc<Entry[]>('library'), enabled: quiet });
+  const hasBooks = (library.data?.length ?? 0) > 0;
+
+  // Quem está lendo agora: uma pessoa, um livro.
+  const now = items.filter((i) => i.status === 'reading').filter((i, n, all) => all.findIndex((x) => x.person.id === i.person.id) === n);
+  // Um cartão por livro: quem registrou por último abre o cartão, os demais aparecem logo abaixo da capa.
+  const posts: { first: FeedItem; others: FeedItem[] }[] = [];
+  for (const item of items) {
+    const post = posts.find((p) => p.first.work.id === item.work.id);
+    if (!post) posts.push({ first: item, others: [] });
+    else if (item.person.id !== post.first.person.id && !post.others.some((o) => o.person.id === item.person.id)) post.others.push(item);
+  }
 
   return (
     <>
-      <header className="header">
-        <h1 className="brand">Estante</h1>
-        <div className="header-action">
-          <Link to="/conversas" className="btn small">
-            Conversas{me.unread_messages > 0 && <b className="count">{me.unread_messages}</b>}
-          </Link>
-        </div>
-      </header>
-
       {me.pending_requests > 0 && (
         <Link to="/conexoes" className="banner">
           {me.pending_requests === 1 ? '1 pessoa quer' : `${me.pending_requests} pessoas querem`} seguir você
           <span>Ver</span>
         </Link>
       )}
-
       {feed.isLoading && <Loading />}
       <ErrorNote error={feed.error} />
-      {feed.data?.length === 0 && (
-        <Empty title="Seu início ainda está em silêncio">
-          <p>Aqui aparece o que as pessoas que você segue estão lendo.</p>
-          <div className="stack">
-            <Link to="/buscar?aba=pessoas" className="btn primary">Encontrar amigos</Link>
-            <Link to="/buscar" className="btn">Adicionar um livro</Link>
+
+      {quiet && (
+        <>
+          <div className="head" style={{ paddingBottom: 0 }}>
+            <div>
+              <span className="label">Olá, {firstName(me)}</span>
+              <h1 className="h1" style={{ marginTop: 12 }}>{hasBooks ? 'Agora, chame alguém.' : 'Comece por um livro.'}</h1>
+            </div>
           </div>
-        </Empty>
+          {!hasBooks && <Slots />}
+          <div className="chips" style={{ marginTop: hasBooks ? 26 : 0 }}>
+            {hasBooks ? (
+              <>
+                <Link to="/buscar?aba=pessoas" className="btn primary"><Icon name="users" />Encontrar amigos</Link>
+                <Link to="/buscar" className="btn"><Icon name="plus" />Adicionar um livro</Link>
+              </>
+            ) : (
+              <>
+                <Link to="/buscar" className="btn primary"><Icon name="search" />Buscar um livro</Link>
+                <Link to="/importar" className="btn"><Icon name="upload" />Trazer vários</Link>
+                <Link to="/buscar?aba=pessoas" className="btn line"><Icon name="users" />Encontrar amigos</Link>
+              </>
+            )}
+          </div>
+          <p className="muted" style={{ marginTop: 40, maxWidth: '40ch' }}>O que seus amigos lerem aparece aqui.</p>
+        </>
       )}
 
-      <div className="feed">
-        {feed.data?.map((item) => (
-          <article key={item.person.id + item.work.id} className="feed-item">
-            <Link to={`/obra/${item.work.id}`} className="feed-cover">
-              <Cover title={item.work.title} authors={item.work.authors} url={item.work.cover_url} />
-            </Link>
-            <div className="feed-body">
-              <Link to={`/u/${item.person.username}`} className="feed-person">
-                <Avatar person={item.person} size={28} />
-                <span><strong>{item.person.display_name}</strong> {item.status ? STATUS_VERB[item.status] : 'tem'}</span>
+      {now.length > 0 && (
+        <>
+          <div className="head" style={{ paddingBottom: 10 }}><span className="label">Lendo agora</span></div>
+          <div className="now">
+            {now.map((i) => (
+              <Link key={i.person.id} className="duo" to={`/obra/${i.work.id}`}>
+                <span className="who">
+                  <Avatar person={i.person} />
+                  <Cover title={i.work.title} url={i.work.cover_url} />
+                </span>
+                <p>{firstName(i.person)}<span>{i.work.title}</span></p>
               </Link>
-              <Link to={`/obra/${item.work.id}`} className="feed-title">
-                <h2>{item.work.title}</h2>
-                <p>{item.work.authors}</p>
-              </Link>
-              <small className="muted">
-                {timeAgo(item.at)}
-                {item.my_status === 'read' && ' · você também leu'}
-                {item.my_status === 'reading' && ' · você está lendo'}
-                {item.my_status === 'want' && ' · está na sua lista'}
-              </small>
-            </div>
-          </article>
-        ))}
-      </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {posts.length > 0 && (
+        <>
+          <div className="head" style={{ paddingTop: now.length ? 8 : 26 }}><h1 className="h1">Entre seus amigos</h1></div>
+          <div className="wall">
+            {posts.map(({ first, others }) => {
+              const read = others.filter((o) => o.status === 'read').map((o) => o.person);
+              const rest = others.filter((o) => o.status !== 'read').map((o) => o.person);
+              return (
+                <article key={first.work.id} className="post">
+                  <Link className="by" to={`/u/${first.person.username}`}>
+                    <Avatar person={first.person} />
+                    <span>
+                      <b>{firstName(first.person)}</b>{' '}
+                      <span className={`verb ${first.status ?? ''}`}>{first.status ? STATUS_VERB[first.status] : 'tem'}</span>
+                    </span>
+                    {first.status === 'read' && <Mark state="read" />}
+                    <time>{timeAgo(first.at)}</time>
+                  </Link>
+                  <Link to={`/obra/${first.work.id}`}>
+                    <Cover title={first.work.title} authors={first.work.authors} url={first.work.cover_url} />
+                    <span className="t">{first.work.title}<span>{first.work.authors}</span></span>
+                  </Link>
+                  {read.length > 0 && (
+                    <div className="also"><Avatars people={read} size={20} /><span>{namesOf(read)} também {read.length > 1 ? 'leram' : 'leu'}</span></div>
+                  )}
+                  {read.length === 0 && rest.length > 0 && (
+                    <div className="also"><Avatars people={rest} size={20} /><span>{namesOf(rest)} também {rest.length > 1 ? 'têm' : 'tem'} na estante</span></div>
+                  )}
+                  {first.my_status && <p className="mine">{MINE[first.my_status]}</p>}
+                </article>
+              );
+            })}
+          </div>
+        </>
+      )}
     </>
   );
 }
