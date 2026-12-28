@@ -94,16 +94,35 @@ language sql immutable as $$
     then regexp_replace(t, '[^0-9]', '', 'g') end
 $$;
 
--- Cartão da obra. Com edição, o título e a capa mostrados são os da edição:
--- quem leu em português vê o livro em português.
-create or replace function app.work_card(w public.works, e public.editions default null) returns jsonb
+-- Códigos de idioma em três letras (as fontes misturam "pt" e "por").
+create or replace function app.lang3(t text) returns text
 language sql immutable as $$
+  select case lower(left(btrim(coalesce(t, '')), 2))
+    when '' then null
+    when 'pt' then 'por' when 'po' then 'por' when 'en' then 'eng' when 'es' then 'spa' when 'sp' then 'spa'
+    when 'it' then 'ita' when 'fr' then 'fre' when 'de' then 'ger' when 'ge' then 'ger'
+    else lower(left(btrim(t), 3)) end
+$$;
+
+-- Cartão da obra, do jeito que a pessoa espera ver:
+--   1º a edição que ela registrou; 2º uma edição no idioma dela; 3º os dados da obra.
+-- É isso que deixa a separação obra/edição invisível: quem lê em português vê
+-- "Cem anos de solidão", mesmo que a obra tenha sido cadastrada em espanhol.
+create or replace function app.work_card(w public.works, e public.editions default null, p_lang text default null) returns jsonb
+language sql stable set search_path = public as $$
   select jsonb_build_object(
     'id', w.id,
-    'title', coalesce(nullif((e).title, ''), w.title),
+    'title', coalesce(nullif((e).title, ''), pe.title, w.title),
     'authors', w.authors,
     'year', w.first_year,
-    'cover_url', coalesce((e).cover_url, w.cover_url))
+    'cover_url', coalesce((e).cover_url, pe.cover_url, w.cover_url))
+  from (select 1) one
+  left join lateral (
+    select ed.title, ed.cover_url from editions ed
+    where (e).id is null and p_lang is not null
+      and ed.work_id = w.id and ed.language = p_lang and nullif(ed.title, '') is not null
+    order by (ed.cover_url is not null) desc, ed.created_at
+    limit 1) pe on true
 $$;
 
 create or replace function app.edition_json(e public.editions) returns jsonb
@@ -112,10 +131,10 @@ language sql immutable as $$
     'language', e.language, 'year', e.year, 'cover_url', e.cover_url)
 $$;
 
-create or replace function app.entry_json(le public.library_entries) returns jsonb
+create or replace function app.entry_json(le public.library_entries, p_lang text default null) returns jsonb
 language sql stable set search_path = public as $$
   select jsonb_build_object(
-    'work', app.work_card(w, e),
+    'work', app.work_card(w, e, p_lang),
     'status', le.status, 'owned', le.owned, 'finished_on', le.finished_on,
     'private', le.private, 'edition', case when e.id is not null then app.edition_json(e) end,
     'updated_at', le.updated_at)
@@ -209,7 +228,7 @@ begin
     insert into editions (work_id, title, isbn13, publisher, language, year, cover_url,
       ol_edition_key, google_volume_id, created_by)
     values (o_work, nullif(left(btrim(coalesce(b ->> 'edition_title', b ->> 'title', '')), 300), ''),
-      v_isbn, nullif(left(b ->> 'publisher', 120), ''), nullif(left(b ->> 'language', 12), ''),
+      v_isbn, nullif(left(b ->> 'publisher', 120), ''), app.lang3(b ->> 'language'),
       nullif(b ->> 'edition_year', '')::int, coalesce(v_ecover, v_cover), v_ole, v_gid, v)
     on conflict do nothing
     returning id into o_edition;
@@ -264,7 +283,7 @@ begin
     finished_on = excluded.finished_on, private = excluded.private, updated_at = now(),
     feed_at = case when v_changed and not p_silent then now() else le.feed_at end
   returning * into r;
-  return app.entry_json(r);
+  return app.entry_json(r, app.lang(v));
 end $$;
 
 -- ---------------------------------------------------------
@@ -299,7 +318,7 @@ begin
   if o is null then raise exception 'user_not_found'; end if;
   if not app.can_view(v, o) then return null; end if;
   return (
-    select coalesce(jsonb_agg(app.entry_json(le) || jsonb_build_object('my_status', mine.status)
+    select coalesce(jsonb_agg(app.entry_json(le, app.lang(v)) || jsonb_build_object('my_status', mine.status)
       order by le.updated_at desc), '[]'::jsonb)
     from library_entries le
     left join library_entries mine on mine.user_id = v and mine.work_id = le.work_id and o <> v
@@ -337,11 +356,11 @@ begin
   if w.id is null then raise exception 'work_not_found'; end if;
   select * into mine from library_entries where user_id = v and work_id = w.id;
   return jsonb_build_object(
-    'work', app.work_card(w) || jsonb_build_object('ol_work_key', w.ol_work_key,
+    'work', app.work_card(w, null, app.lang(v)) || jsonb_build_object('ol_work_key', w.ol_work_key, 'original_title', w.title,
       'editable', w.created_by = v or (select is_admin from profiles where id = v)),
     'editions', (select coalesce(jsonb_agg(app.edition_json(e) order by e.language, e.year), '[]'::jsonb)
       from editions e where e.work_id = w.id),
-    'mine', case when mine.id is not null then app.entry_json(mine) end,
+    'mine', case when mine.id is not null then app.entry_json(mine, app.lang(v)) end,
     'friends', app.friends_with_work(v, w.id));
 end $$;
 
@@ -353,7 +372,8 @@ begin
   return (
     select coalesce(jsonb_agg(card order by friends desc, title), '[]'::jsonb) from (
       select w.title, jsonb_array_length(app.friends_with_work(v, w.id)) as friends,
-        app.work_card(w) || jsonb_build_object(
+        app.work_card(w, (select e from editions e where e.work_id = w.id and nullif(e.title, '') is not null
+            and app.matches(app.norm(e.title), p_q) order by (e.language = app.lang(v)) desc nulls last limit 1), app.lang(v)) || jsonb_build_object(
           'friends', jsonb_array_length(app.friends_with_work(v, w.id)),
           'my_status', (select status from library_entries where user_id = v and work_id = w.id)) as card
       from works w
@@ -403,7 +423,7 @@ begin
     if e is null then
       insert into editions (work_id, title, isbn13, publisher, language, year, created_by)
       values (w, nullif(left(btrim(p_edition ->> 'title'), 300), ''), app.isbn13(p_edition ->> 'isbn13'),
-        nullif(left(btrim(p_edition ->> 'publisher'), 120), ''), nullif(left(btrim(p_edition ->> 'language'), 12), ''),
+        nullif(left(btrim(p_edition ->> 'publisher'), 120), ''), app.lang3(p_edition ->> 'language'),
         nullif(p_edition ->> 'year', '')::int, v)
       returning id into e;
       perform app.refresh_work_search(w);

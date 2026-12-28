@@ -41,7 +41,7 @@ begin
   return (
     select coalesce(jsonb_agg(item order by feed_at desc), '[]'::jsonb) from (
       select le.feed_at, jsonb_build_object(
-        'person', app.person(p), 'work', app.work_card(w, e),
+        'person', app.person(p), 'work', app.work_card(w, e, app.lang(v)),
         'status', le.status, 'owned', le.owned, 'finished_on', le.finished_on, 'at', le.feed_at,
         'my_status', (select status from library_entries m where m.user_id = v and m.work_id = le.work_id)) as item
       from follows f
@@ -88,7 +88,7 @@ declare v uuid := app.uid();
 begin
   return (
     select coalesce(jsonb_agg(jsonb_build_object(
-        'id', c.id, 'work', app.work_card(w), 'person', app.person(p), 'i_asked', c.asker_id = v,
+        'id', c.id, 'work', app.work_card(w, null, app.lang(v)), 'person', app.person(p), 'i_asked', c.asker_id = v,
         'last_at', c.last_at,
         'last_body', (select left(m.body, 140) from messages m where m.conversation_id = c.id order by m.created_at desc limit 1),
         'unread', (select count(*) from messages m where m.conversation_id = c.id and m.sender_id <> v and m.read_at is null))
@@ -110,7 +110,7 @@ begin
   where conversation_id = c.id and sender_id <> v and read_at is null;
   return jsonb_build_object(
     'id', c.id,
-    'work', (select app.work_card(w) from works w where w.id = c.work_id),
+    'work', (select app.work_card(w, null, app.lang(v)) from works w where w.id = c.work_id),
     'person', (select app.person(p) from profiles p
       where p.id = case when c.asker_id = v then c.friend_id else c.asker_id end),
     'messages', (select coalesce(jsonb_agg(jsonb_build_object(

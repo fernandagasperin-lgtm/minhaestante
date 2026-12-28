@@ -53,6 +53,7 @@ create table public.profiles (
   avatar_url text,
   visibility text not null default 'friends' check (visibility in ('public', 'friends', 'private')),
   requests_from text not null default 'mutual' check (requests_from in ('followers', 'mutual', 'nobody')),
+  language text not null default 'por' check (language ~ '^[a-z]{3}$'),  -- idioma em que prefere ver títulos e capas
   is_admin boolean not null default false,
   search_text text not null default '',
   created_at timestamptz not null default now()
@@ -138,6 +139,9 @@ language sql stable set search_path = public as $$
         or (p.requests_from = 'mutual' and app.follows(viewer, owner) and app.follows(owner, viewer))))
 $$;
 
+create or replace function app.lang(v uuid) returns text
+language sql stable set search_path = public as $$ select language from profiles where id = v $$;
+
 -- Cartão público de uma pessoa: o mínimo que qualquer usuário logado pode ver.
 create or replace function app.person(p public.profiles) returns jsonb
 language sql immutable as $$
@@ -179,7 +183,8 @@ begin
       username = case when p_patch ? 'username' then lower(btrim(p_patch ->> 'username')) else username end,
       bio = case when p_patch ? 'bio' then nullif(btrim(p_patch ->> 'bio'), '') else bio end,
       visibility = case when p_patch ? 'visibility' then p_patch ->> 'visibility' else visibility end,
-      requests_from = case when p_patch ? 'requests_from' then p_patch ->> 'requests_from' else requests_from end
+      requests_from = case when p_patch ? 'requests_from' then p_patch ->> 'requests_from' else requests_from end,
+      language = case when p_patch ? 'language' then p_patch ->> 'language' else language end
     where id = v;
   exception
     when unique_violation then raise exception 'username_taken';
