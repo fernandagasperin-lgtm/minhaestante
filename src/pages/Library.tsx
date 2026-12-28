@@ -5,6 +5,7 @@ import { rpc, type CustomShelf, type Entry, type Patch, type Person, type Visibi
 import {
   Avatars, BookActions, Cover, ErrorNote, firstName, Icon, Loading, openLog, percentOf, progressLabel, savedMessage, Seg, Sheet, SHORT_LABEL, Slots, statusIcon, toast,
 } from '../components/ui';
+import { Popover, Select } from '../components/pickers';
 
 export type Shelf = 'read' | 'reading' | 'want' | 'owned';
 // Lidos primeiro: é o que os amigos mais procuram na estante de alguém.
@@ -62,13 +63,10 @@ function ShelfForm({ shelf, onClose }: { shelf: CustomShelf | 'new' | null; onCl
       <h2 className="h2">{id ? 'Editar estante' : 'Nova estante'}</h2>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <label className="field">Nome<input value={name} maxLength={60} required placeholder="Para reler, Poesia, Emprestados…" onChange={(e) => setName(e.target.value)} /></label>
-        <label className="field">Quem vê
-          <select value={visibility} onChange={(e) => setVisibility(e.target.value as Visibility)}>
-            <option value="private">Só eu</option>
-            <option value="friends">Amigos</option>
-            <option value="public">Todos que veem meu perfil</option>
-          </select>
-        </label>
+        <div className="field">Quem vê
+          <Seg className="wide" label="Quem vê" value={visibility} onChange={setVisibility}
+            options={[{ value: 'private', label: 'Só eu' }, { value: 'friends', label: 'Amigos' }, { value: 'public', label: 'Todos' }]} />
+        </div>
         {!id && <p className="muted small">Depois, toque em um livro e escolha a estante.</p>}
         <ErrorNote error={save.error ?? remove.error} />
         <div className="foot">
@@ -82,14 +80,14 @@ function ShelfForm({ shelf, onClose }: { shelf: CustomShelf | 'new' | null; onCl
   );
 }
 
-function QuickSheet({ work, entry, onClose }: { work: WorkCard | null; entry: Entry | undefined; onClose: () => void }) {
+function QuickSheet({ work, entry, anchor, onClose }: { work: WorkCard | null; entry: Entry | undefined; anchor: HTMLElement | null; onClose: () => void }) {
   const qc = useQueryClient();
   const save = useMutation({
     mutationFn: (patch: Patch) => rpc<Entry | null>('save_entry', { p_work: work!.id, p_patch: patch }),
     onSuccess: (_, patch) => { toast(savedMessage(patch)); qc.invalidateQueries(); },
   });
   return (
-    <Sheet open={!!work} onClose={onClose} label="Estado de leitura">
+    <Popover anchor={anchor} open={!!work} onClose={onClose} label="Estado de leitura" width={340} className="quickpop">
       {work && (
         <>
           <div className="ctx">
@@ -100,13 +98,10 @@ function QuickSheet({ work, entry, onClose }: { work: WorkCard | null; entry: En
             isPrivate={entry?.private ?? false} busy={save.isPending} save={(p) => save.mutate(p)} />
           <ErrorNote error={save.error} />
           {entry && <ShelfToggles workId={work.id} />}
-          <div className="foot">
-            <Link className="btn small" to={`/obra/${work.id}`}>Abrir página do livro</Link>
-            <button className="btn small primary" onClick={onClose}>Pronto</button>
-          </div>
+          <Link className="more" to={`/obra/${work.id}`}>Abrir página do livro<Icon name="next" /></Link>
         </>
       )}
-    </Sheet>
+    </Popover>
   );
 }
 
@@ -128,7 +123,7 @@ export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Per
     queryFn: () => rpc<CustomShelf[]>('shelves', owner ? { p_username: owner.username } : {}),
   });
   const [dense, setDense] = useState(false);
-  const [quick, setQuick] = useState<WorkCard | null>(null);
+  const [quick, setQuick] = useState<{ work: WorkCard; anchor: HTMLElement } | null>(null);
   const shelf = picked ?? firstFilled;
   const own = custom.data?.find((s) => `s:${s.id}` === shelf);
   const base: { work: WorkCard; e?: Entry }[] = own
@@ -168,12 +163,8 @@ export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Per
           options={[...SHELVES.map((s) => ({ value: s.key as string, label: s.label, count: entries.filter((e) => inShelf(e, s.key)).length })),
             ...(custom.data ?? []).map((s) => ({ value: `s:${s.id}`, label: s.name, count: s.works.length }))]} />
         <div className="tools">
-          <select className="sort" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Ordenar">
-            <option value="recent">Recentes</option>
-            <option value="title">Título</option>
-            <option value="author">Autor</option>
-            <option value="finished">Ano de conclusão</option>
-          </select>
+          <Select quiet align="end" label="Ordenar" value={sort} onChange={setSort} width={196}
+            options={[{ value: 'recent', label: 'Recentes' }, { value: 'title', label: 'Título' }, { value: 'author', label: 'Autor' }, { value: 'finished', label: 'Ano de conclusão' }]} />
         <Seg label="Tamanho das capas" value={dense ? 'dense' : 'cozy'} onChange={(v) => setDense(v === 'dense')}
           options={[{ value: 'cozy', label: <Icon name="grid" />, title: 'Capas grandes' }, { value: 'dense', label: <Icon name="dense" />, title: 'Capas pequenas' }]} />
         </div>
@@ -192,7 +183,7 @@ export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Per
                 <Link to={`/obra/${work.id}`}><Cover title={work.title} authors={work.authors} url={work.cover_url} /></Link>
                 {e?.status === 'reading' && <i className="ribbon" aria-hidden="true" />}
                 {mine && e && (
-                  <button className={`quick ${e.status ? '' : 'none'}`} onClick={() => setQuick(work)} aria-label={`Alterar estado de ${work.title}`}>
+                  <button className={`quick ${e.status ? '' : 'none'}`} onClick={(ev) => setQuick(quick?.work.id === work.id ? null : { work, anchor: ev.currentTarget })} aria-label={`Alterar estado de ${work.title}`}>
                     <Icon name={statusIcon(e.status)} />{e.status && <b>{SHORT_LABEL[e.status]}</b>}
                   </button>
                 )}
@@ -212,7 +203,7 @@ export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Per
           ))}
         </div>
       )}
-      {mine && <QuickSheet work={quick} entry={entries.find((e) => e.work.id === quick?.id)} onClose={() => setQuick(null)} />}
+      {mine && <QuickSheet work={quick?.work ?? null} anchor={quick?.anchor ?? null} entry={entries.find((e) => e.work.id === quick?.work.id)} onClose={() => setQuick(null)} />}
       {mine && <ShelfForm shelf={form} onClose={(deleted) => { setForm(null); if (deleted) setPicked(null); }} />}
     </>
   );

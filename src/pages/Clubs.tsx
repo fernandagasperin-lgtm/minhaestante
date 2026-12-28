@@ -2,8 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { rpc, type Club, type ClubRow, type Entry } from '../lib/api';
+import { DateField } from '../components/pickers';
 import {
-  Avatar, Bar, Cover, ErrorNote, Header, Icon, Loading, Sheet, WorkPicker, firstName, openLog, percentOf, progressLabel, shareLink, shortDate, timeAgo, toast,
+  Avatar, Bar, Cover, ErrorNote, Seg, Header, Icon, Loading, Sheet, WorkPicker, firstName, openLog, percentOf, progressLabel, shareLink, shortDate, timeAgo, toast,
 } from '../components/ui';
 
 function ClubForm({ open, edit, onClose }: { open: boolean; edit?: Club; onClose: () => void }) {
@@ -24,12 +25,11 @@ function ClubForm({ open, edit, onClose }: { open: boolean; edit?: Club; onClose
         <label className="field"><span>Descrição <small className="muted">opcional</small></span>
           <textarea value={description} maxLength={500} rows={3} onChange={(e) => setDescription(e.target.value)} />
         </label>
-        <label className="field">Quem pode entrar
-          <select value={visibility} onChange={(e) => setVisibility(e.target.value as 'private' | 'public')}>
-            <option value="private">Só quem recebe o link de convite</option>
-            <option value="public">Qualquer pessoa da coalé (aparece em “Clubes abertos”)</option>
-          </select>
-        </label>
+        <div className="field">Quem pode entrar
+          <Seg className="wide" label="Quem pode entrar" value={visibility} onChange={setVisibility}
+            options={[{ value: 'private', label: 'Só por convite' }, { value: 'public', label: 'Aberto a todos' }]} />
+          {visibility === 'public' && <small>Aparece em “Clubes abertos” para qualquer pessoa da coalé.</small>}
+        </div>
         <ErrorNote error={save.error} />
         <div className="foot">
           <button type="button" className="btn" onClick={onClose}>Cancelar</button>
@@ -317,7 +317,7 @@ export function ClubPage() {
           <label className="field">O que ler <small className="muted">capítulos ou páginas</small><input value={ms.label} maxLength={120} required placeholder="Capítulos 1 a 5" onChange={(e) => setMs({ ...ms, label: e.target.value })} /></label>
           <div className="two">
             <label className="field">Até a página<input type="number" inputMode="numeric" min={0} value={ms.until_page} onChange={(e) => setMs({ ...ms, until_page: e.target.value })} /></label>
-            <label className="field">Até o dia<input type="date" value={ms.due_on} onChange={(e) => setMs({ ...ms, due_on: e.target.value })} /></label>
+            <div className="field">Até o dia<DateField label="Até o dia" value={ms.due_on} onChange={(v) => setMs({ ...ms, due_on: v })} clearLabel="Sem data" align="end" /></div>
           </div>
           <div className="foot">
             <button type="button" className="btn" onClick={close}>Cancelar</button>
@@ -329,7 +329,13 @@ export function ClubPage() {
         <h2 className="h2">Marcar encontro</h2>
         <form onSubmit={(e) => { e.preventDefault(); run('club_meeting', { p_club: c.id, p: { ...meet, starts_at: new Date(meet.starts_at).toISOString() } }, 'Encontro marcado', () => { setMeet({ title: '', starts_at: '', place: '' }); close(); }); }}>
           <label className="field">Título<input value={meet.title} maxLength={120} required placeholder="Conversa sobre a parte 1" onChange={(e) => setMeet({ ...meet, title: e.target.value })} /></label>
-          <label className="field">Quando<input type="datetime-local" value={meet.starts_at} required onChange={(e) => setMeet({ ...meet, starts_at: e.target.value })} /></label>
+          <div className="field">Quando
+            <div className="when">
+              <DateField label="Dia do encontro" value={meet.starts_at.slice(0, 10)} onChange={(v) => setMeet({ ...meet, starts_at: v ? `${v}T${meet.starts_at.slice(11, 16) || '19:00'}` : '' })} />
+              <input type="time" aria-label="Hora" required value={meet.starts_at.slice(11, 16)} disabled={!meet.starts_at}
+                onChange={(e) => setMeet({ ...meet, starts_at: `${meet.starts_at.slice(0, 10)}T${e.target.value}` })} />
+            </div>
+          </div>
           <label className="field">Onde <small className="muted">endereço ou link da chamada</small>
             <input value={meet.place} maxLength={300} onChange={(e) => setMeet({ ...meet, place: e.target.value })} />
           </label>

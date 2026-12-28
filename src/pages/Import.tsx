@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { bookForApi, rpc, STATUS_LABEL, type BookInput, type Patch, type Status, type WorkCard } from '../lib/api';
 import { cleanIsbn, displayCover, displayTitle, guessBook, lookupIsbns, sleep } from '../lib/books';
 import { FIELD_LABEL, guessMapping, isGoodreads, parseCsv, toRows, type Field, type ImportRow, type Mapping } from '../lib/csv';
+import { Select } from '../components/pickers';
 import { Cover, Header } from '../components/ui';
 
 /** Um livro a confirmar antes de entrar na biblioteca. */
@@ -63,11 +64,9 @@ export function Review({ candidates, defaultMark = 'owned', note }: { candidates
       <div className="pad stack">
         {note && <p className="muted">{note}</p>}
         {needsMark && (
-          <label>Marcar os livros como
-            <select value={mark} onChange={(e) => setMark(e.target.value as DefaultMark)}>
-              {MARKS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </select>
-          </label>
+          <div className="field">Marcar os livros como
+            <Select className="block" label="Marcar os livros como" value={mark} onChange={setMark} options={MARKS.map((m) => ({ value: m.value, label: m.label }))} />
+          </div>
         )}
       </div>
       {items.map((c, i) => {
@@ -162,12 +161,10 @@ function CsvImport({ onDone, onProgress }: { onDone: (c: Candidate[], note: stri
     <div className="pad stack">
       <p>{isGoodreads(header) ? 'Arquivo do Goodreads reconhecido.' : 'Confira qual coluna é o quê.'} {table.length - 1} linhas.</p>
       {(Object.keys(FIELD_LABEL) as Field[]).map((f) => (
-        <label key={f}>{FIELD_LABEL[f]}
-          <select value={map[f]} onChange={(e) => setMap({ ...map, [f]: Number(e.target.value) })}>
-            <option value={-1}>— não há —</option>
-            {header.map((h, i) => <option key={i} value={i}>{h || `Coluna ${i + 1}`}</option>)}
-          </select>
-        </label>
+        <div className="field" key={f}>{FIELD_LABEL[f]}
+          <Select className="block" label={FIELD_LABEL[f]} value={map[f]} onChange={(v) => setMap({ ...map, [f]: v })} search={header.length > 8 ? 'Buscar coluna' : undefined}
+            options={[{ value: -1, label: 'Não há' }, ...header.map((h, i) => ({ value: i, label: h || `Coluna ${i + 1}` }))]} />
+        </div>
       ))}
       {map.title < 0 && map.isbn < 0 && <p className="error">Indique ao menos a coluna do título ou do ISBN.</p>}
       <button className="btn primary block" disabled={rows.length === 0}

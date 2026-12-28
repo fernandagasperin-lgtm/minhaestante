@@ -6,6 +6,7 @@ import {
 } from '../lib/api';
 import { cleanIsbn, displayCover, displayTitle } from '../lib/books';
 import { ShelfToggles } from './Library';
+import { DateField } from '../components/pickers';
 import {
   Avatar, Avatars, Bar, BookActions, Cover, ErrorNote, firstName, formatFinished, Header, Icon, Loading, Mark, namesOf, openLog, percentOf, progressLabel, savedMessage, Sheet, shortDate, toast, todayIso,
 } from '../components/ui';
@@ -194,10 +195,10 @@ function MyReading({ entry }: { entry: Entry }) {
       )}
       {(reading || entry.status === 'read') && (
         <div className="dates">
-          <label>Comecei em
-            <input type="date" value={entry.started_on ?? ''} max={todayIso()} disabled={extra.isPending}
-              onChange={(e) => extra.mutate({ started_on: e.target.value })} />
-          </label>
+          <div className="field">Comecei em
+            <DateField label="Comecei em" value={entry.started_on ?? ''} max={todayIso()} disabled={extra.isPending}
+              onChange={(v) => extra.mutate({ started_on: v })} />
+          </div>
           {entry.unit === 'page' && (
             <label>Páginas da minha edição
               <input type="number" inputMode="numeric" min={1} max={20000} value={total} placeholder="—" disabled={extra.isPending}

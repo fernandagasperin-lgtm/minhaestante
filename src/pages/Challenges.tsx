@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { rpc, type Challenge, type ChallengeKind, type Entry, type MuralItem, type Reaction } from '../lib/api';
 import { Avatar, Bar, Cover, ErrorNote, Header, Icon, Loading, Seg, Sheet, WorkPicker, firstName, openLog, shareLink, shortDate, timeAgo, toast, todayIso, dayMonth } from '../components/ui';
+import { DateRangeField } from '../components/pickers';
 import { rhythm } from './Readings';
 
 export const UNIT: Record<ChallengeKind, string> = { books: 'livros', pages: 'páginas', days: 'dias de leitura', work: '% do livro' };
@@ -51,31 +52,29 @@ function ChallengeSheet({ open, edit, preset = 2, onClose }: { open: boolean; ed
         )}
         <label className="field">Nome<input value={d.name} maxLength={80} required onChange={(e) => set({ name: e.target.value })} /></label>
         {!d.id && (
-          <label className="field">O que conta
-            <select value={d.kind} onChange={(e) => set({ kind: e.target.value as ChallengeKind, target: e.target.value === 'work' ? '100' : d.target })}>
-              <option value="books">Livros concluídos</option>
-              <option value="pages">Páginas lidas</option>
-              <option value="days">Dias com leitura</option>
-              <option value="work">Um mesmo livro, juntos</option>
-            </select>
-          </label>
+          <div className="field">O que conta
+            <div className="picks" role="radiogroup" aria-label="O que conta">
+              {([['books', 'Livros'], ['pages', 'Páginas'], ['days', 'Dias de leitura'], ['work', 'Um livro juntos']] as [ChallengeKind, string][]).map(([k, l]) => (
+                <button key={k} type="button" role="radio" aria-checked={d.kind === k} className={d.kind === k ? 'on' : ''}
+                  onClick={() => set({ kind: k, target: k === 'work' ? '100' : d.target })}>{l}</button>
+              ))}
+            </div>
+          </div>
         )}
         {d.kind !== 'work' && (
           <>
             <div className="field">
-              <span>Tipo de meta</span>
+              <span>Meta</span>
               <Seg className="wide" label="Tipo de meta" value={d.collective ? 'group' : 'each'} onChange={(v) => set({ collective: v === 'group' })}
-                options={[{ value: 'each', label: 'Individual' }, { value: 'group', label: 'Coletiva' }]} />
-              <small>{d.collective ? 'O grupo soma os registros para chegar à meta.' : 'Cada pessoa busca a meta por conta própria.'}</small>
+                options={[{ value: 'each', label: 'De cada pessoa' }, { value: 'group', label: 'Do grupo, somada' }]} />
             </div>
-            <label className="field">{d.collective ? 'Meta do grupo' : 'Meta de cada pessoa'} ({UNIT[d.kind]})
+            <label className="field">Quantidade ({UNIT[d.kind]})
               <input type="number" inputMode="numeric" min={1} value={d.target} required onChange={(e) => set({ target: e.target.value })} />
             </label>
           </>
         )}
-        <div className="two">
-          <label className="field">De<input type="date" value={d.starts_on} required onChange={(e) => set({ starts_on: e.target.value })} /></label>
-          <label className="field">Até<input type="date" value={d.ends_on} min={d.starts_on} required onChange={(e) => set({ ends_on: e.target.value })} /></label>
+        <div className="field">Período
+          <DateRangeField label="Período do desafio" start={d.starts_on} end={d.ends_on} onChange={(a, b) => set({ starts_on: a, ends_on: b })} />
         </div>
         <label className="field"><span>Regras <small className="muted">opcional</small></span>
           <textarea value={d.rules} maxLength={500} rows={2} onChange={(e) => set({ rules: e.target.value })} />

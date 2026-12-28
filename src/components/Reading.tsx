@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { rpc, type Entry, type Overview } from '../lib/api';
+import { DateField, MonthButton } from './pickers';
 import { Cover, ErrorNote, Icon, Loading, MONTH_NAMES, Seg, Sheet, percent, percentOf, progressLabel, toast, todayIso } from './ui';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -62,9 +63,9 @@ function LogForm({ entry, onClose }: { entry: Entry; onClose: () => void }) {
           {pct === 100 && <span>· conclui o livro</span>}
         </p>
       )}
-      <label className="field">Dia
-        <input type="date" value={date} max={todayIso()} required onChange={(e) => setDate(e.target.value)} />
-      </label>
+      <div className="field">Dia
+        <DateField label="Dia da leitura" value={date} max={todayIso()} onChange={setDate} />
+      </div>
       <label className="field"><span>Anotação <small className="muted">opcional</small></span>
         <textarea value={note} maxLength={500} rows={2} onChange={(e) => setNote(e.target.value)} />
       </label>
@@ -186,7 +187,9 @@ export function ReadingCalendar({ username, name }: { username?: string; name?: 
     <section className="card calcard">
       <div className="calhead">
         <button className="iconbtn" onClick={() => move(-1)} aria-label="Anterior"><Icon name="back" /></button>
-        <h2 className="h2">{title}</h2>
+        {view === 'month'
+          ? <MonthButton className="h2" year={ym.y} month={ym.m} max={{ y: now.getFullYear(), m: now.getMonth() }} onChange={(y, m) => setYm({ y, m })}>{title}</MonthButton>
+          : <h2 className="h2">{title}</h2>}
         <button className="iconbtn" onClick={() => move(1)} disabled={atEnd} aria-label="Próximo"><Icon name="next" /></button>
         <Seg label="Período" value={view} onChange={setView} options={[{ value: 'month', label: 'Mês' }, { value: 'year', label: 'Ano' }]} />
       </div>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { rpc, type Me } from '../lib/api';
 import { useMe } from '../lib/auth';
+import { Select } from '../components/pickers';
 import { ErrorNote, Header } from '../components/ui';
 
 const VISIBILITY: { value: Me['visibility']; label: string; hint: string }[] = [
@@ -32,7 +33,7 @@ export default function Settings() {
 
   return (
     <>
-      <Header back title="Perfil e privacidade" />
+      <Header back title="Configurações" />
       <form className="form pad" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <label>Nome
           <input value={form.display_name} onChange={(e) => set('display_name', e.target.value)} required maxLength={60} />
@@ -46,21 +47,23 @@ export default function Settings() {
           <textarea value={form.bio} onChange={(e) => set('bio', e.target.value)} maxLength={280} rows={3} />
         </label>
 
-        <label>Idioma em que você costuma ler
-          <select value={form.language} onChange={(e) => set('language', e.target.value)}>
-            {LANGUAGES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
+        <div className="field">Idioma em que você costuma ler
+          <Select className="block" label="Idioma" value={form.language} onChange={(v) => set('language', v)} search={LANGUAGES.length > 8 ? 'Buscar idioma' : undefined}
+            options={LANGUAGES.map(([v, l]) => ({ value: v, label: l }))} />
           <small className="muted">Títulos e capas aparecem nesse idioma quando houver.</small>
-        </label>
+        </div>
 
         <fieldset>
           <legend>Quem vê sua biblioteca</legend>
-          {VISIBILITY.map((o) => (
-            <label key={o.value} className="check tall">
-              <input type="radio" name="visibility" checked={form.visibility === o.value} onChange={() => set('visibility', o.value)} />
-              <span><strong>{o.label}</strong><small>{o.hint}</small></span>
-            </label>
-          ))}
+          <div className="radiocards">
+            {VISIBILITY.map((o) => (
+              <label key={o.value} className={form.visibility === o.value ? 'on' : ''}>
+                <input type="radio" name="visibility" checked={form.visibility === o.value} onChange={() => set('visibility', o.value)} />
+                <span><strong>{o.label}</strong><small>{o.hint}</small></span>
+                <i aria-hidden="true" />
+              </label>
+            ))}
+          </div>
         </fieldset>
 
         <fieldset>
@@ -73,12 +76,15 @@ export default function Settings() {
 
         <fieldset>
           <legend>Quem pode pedir sua opinião sobre um livro</legend>
-          {REQUESTS.map((o) => (
-            <label key={o.value} className="check">
-              <input type="radio" name="requests" checked={form.requests_from === o.value} onChange={() => set('requests_from', o.value)} />
-              {o.label}
-            </label>
-          ))}
+          <div className="radiocards">
+            {REQUESTS.map((o) => (
+              <label key={o.value} className={form.requests_from === o.value ? 'on' : ''}>
+                <input type="radio" name="requests" checked={form.requests_from === o.value} onChange={() => set('requests_from', o.value)} />
+                <span><strong>{o.label}</strong></span>
+                <i aria-hidden="true" />
+              </label>
+            ))}
+          </div>
           <small className="muted">Livros que você esconder individualmente nunca aparecem para ninguém.</small>
         </fieldset>
 

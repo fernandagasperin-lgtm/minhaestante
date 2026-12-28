@@ -81,7 +81,6 @@ const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: '/buscar', label: 'Buscar', icon: 'search' },
   { to: '/leituras', label: 'Leituras', icon: 'book' },
   { to: '/biblioteca', label: 'Estante', icon: 'library' },
-  { to: '/perfil', label: 'Perfil', icon: 'user' },
 ];
 
 type Theme = 'light' | 'dark';
@@ -127,21 +126,13 @@ function Shell({ children }: { children: ReactNode }) {
         <div className="who">
           <Link to="/perfil" className="me">
             <Avatar person={me} size={36} />
-            <span><b>{me.display_name}</b><small>@{me.username}</small></span>
+            <span><b>{me.display_name}</b><small>Meu perfil</small></span>
           </Link>
-          <Link to="/biblioteca" className="shelf"><Icon name="library" />Estante</Link>
         </div>
         <hr />
-        <Link to="/leituras?aba=metas"><Icon name="target" />Metas</Link>
-        <Link to="/leituras?aba=desafios"><Icon name="flag" />Desafios</Link>
-        <Link to="/leituras?aba=clubes"><Icon name="book" />Clubes de leitura</Link>
-        <Link to="/importar"><Icon name="upload" />Importar livros</Link>
-        <hr />
         <Link to="/conexoes"><Icon name="users" />Conexões{me.pending_requests > 0 && <b className="count">{me.pending_requests}</b>}</Link>
-        <Link to="/conversas"><Icon name="chat" />Conversas{me.unread_messages > 0 && <b className="count">{me.unread_messages}</b>}</Link>
         <InviteButton className="" />
-        <hr />
-        <Link to="/ajustes"><Icon name="gear" />Perfil e privacidade</Link>
+        <Link to="/ajustes"><Icon name="gear" />Configurações</Link>
         {me.is_admin && <Link to="/admin"><Icon name="merge" />Revisar duplicatas</Link>}
         <hr />
         <div className="end">
@@ -155,16 +146,16 @@ function Shell({ children }: { children: ReactNode }) {
 
       <main className="page" key={location.pathname}>{children}</main>
 
-      <nav className="dock" aria-label="Navegação principal">
-        <div className="items">
+      <div className="navbar">
+        <nav className="nav" aria-label="Navegação principal">
           {TABS.map((t) => (
-            <NavLink key={t.to} to={t.to} end={t.to === '/'} className={({ isActive }) => `d ${isActive ? 'on' : ''}`}>
-              <Icon name={t.icon} /><span>{t.label}</span>
+            <NavLink key={t.to} to={t.to} end={t.to === '/'} aria-label={t.label} title={t.label} className={({ isActive }) => (isActive ? 'on' : '')}>
+              <Icon name={t.icon} />
             </NavLink>
           ))}
-        </div>
-        <button className="logbtn" onClick={() => openLog()} aria-label="Registrar leitura"><Icon name="plus" /><span>Registrar<em> leitura</em></span></button>
-      </nav>
+        </nav>
+        <button className="fab" onClick={() => openLog()} aria-label="Registrar leitura" title="Registrar leitura"><Icon name="plus" /></button>
+      </div>
       <LogHost />
       <JoinGate />
       <Toaster />

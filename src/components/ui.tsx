@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Select } from './pickers';
 import { rpc, type Entry, type Patch, type Person, type Status, type WorkCard } from '../lib/api';
 
 /* Ícones de traço único, no estilo Lucide (licença ISC). */
@@ -40,6 +41,7 @@ export const ICONS = {
   star: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
   trash: 'M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
   next: 'M9 18l6-6-6-6',
+  down: 'M6 9l6 6 6-6',
   smile: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5v.5M15 9.5v.5',
   bookplus: 'M12 7v14 M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z',
 } as const;
@@ -338,22 +340,18 @@ function FinishedDate({ value, busy, save }: { value: string | null; busy: boole
   return (
     <div className="finished">
       <span>Terminei em</span>
-      <select value={y || ''} disabled={busy} aria-label="Ano em que terminei"
-        onChange={(e) => { const ny = Number(e.target.value); set(ny, ny === thisYear && m > now.getMonth() + 1 ? 0 : m, 0); }}>
-        <option value="">ano</option>
-        {Array.from({ length: thisYear - 1939 }, (_, i) => thisYear - i).map((n) => <option key={n} value={n}>{n}</option>)}
-      </select>
+      <Select quiet label="Ano em que terminei" placeholder="ano" search="Digite o ano" disabled={busy} value={y || null} width={150}
+        options={[...(y ? [{ value: 0, label: 'Sem data' }] : []), ...Array.from({ length: thisYear - 1939 }, (_, i) => ({ value: thisYear - i, label: String(thisYear - i) }))]}
+        onChange={(ny) => set(ny, ny === thisYear && m > now.getMonth() + 1 ? 0 : m, 0)} />
       {y > 0 && (
-        <select value={m || ''} disabled={busy} aria-label="Mês (opcional)" onChange={(e) => set(y, Number(e.target.value), 0)}>
-          <option value="">mês</option>
-          {MONTHS.slice(0, maxMonth).map((name, i) => <option key={name} value={i + 1}>{name}</option>)}
-        </select>
+        <Select quiet label="Mês (opcional)" placeholder="mês" disabled={busy} value={m || null} width={170}
+          options={[...(m ? [{ value: 0, label: 'Só o ano' }] : []), ...MONTHS.slice(0, maxMonth).map((name, i) => ({ value: i + 1, label: name }))]}
+          onChange={(nm) => set(y, nm, 0)} />
       )}
       {m > 0 && (
-        <select value={d || ''} disabled={busy} aria-label="Dia (opcional)" onChange={(e) => set(y, m, Number(e.target.value))}>
-          <option value="">dia</option>
-          {Array.from({ length: maxDay - 1 }, (_, i) => i + 2).map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        <Select quiet label="Dia (opcional)" placeholder="dia" disabled={busy} value={d || null} width={130}
+          options={[...(d ? [{ value: 0, label: 'Só o mês' }] : []), ...Array.from({ length: maxDay - 1 }, (_, i) => ({ value: i + 2, label: String(i + 2) }))]}
+          onChange={(nd) => set(y, m, nd)} />
       )}
       {!y && <small>opcional</small>}
     </div>
@@ -471,9 +469,7 @@ export async function shareLink(param: 'desafio' | 'clube', code: string, title:
 /** Escolher um livro da minha estante (para metas, desafios e clubes). */
 export function WorkPicker({ entries, value, onChange }: { entries: Entry[]; value: string; onChange: (id: string) => void }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label="Livro">
-      <option value="">Escolha um livro da sua estante</option>
-      {entries.map((e) => <option key={e.work.id} value={e.work.id}>{e.work.title}</option>)}
-    </select>
+    <Select className="block" label="Livro" placeholder="Escolha um livro da sua estante" search={entries.length > 7 ? 'Buscar na estante' : undefined}
+      value={value || null} onChange={onChange} options={entries.map((e) => ({ value: e.work.id, label: e.work.title, hint: e.work.authors }))} />
   );
 }

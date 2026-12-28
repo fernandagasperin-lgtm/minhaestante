@@ -6,6 +6,7 @@ import { useMe } from '../lib/auth';
 import { Bar, Cover, ErrorNote, Icon, Loading, Seg, Sheet, WorkPicker, dayMonth, firstName, openLog, shortDate, toast, todayIso } from '../components/ui';
 import { ReadingCalendar, ReadingRow } from '../components/Reading';
 import { ChallengesTab } from './Challenges';
+import { DateField } from '../components/pickers';
 import { ClubsTab } from './Clubs';
 
 export const VISIBILITY_LABEL: Record<Visibility, string> = { private: 'Só eu', friends: 'Amigos', public: 'Todos' };
@@ -93,12 +94,12 @@ function GoalSheet({ goal, onClose }: { goal: Goal | GoalKind | null; onClose: (
           </label>
         )}
         <div className="two">
-          <label className="field">Começa em
-            <input type="date" value={d.starts_on} required onChange={(e) => set({ starts_on: e.target.value })} />
-          </label>
-          <label className="field"><span>Prazo <small className="muted">opcional</small></span>
-            <input type="date" value={d.ends_on} min={d.starts_on} onChange={(e) => retarget({ ends_on: e.target.value })} />
-          </label>
+          <div className="field">Começa em
+            <DateField label="Começa em" value={d.starts_on} onChange={(v) => set({ starts_on: v, ends_on: d.ends_on && d.ends_on < v ? '' : d.ends_on })} />
+          </div>
+          <div className="field">Prazo
+            <DateField label="Prazo" value={d.ends_on} min={d.starts_on} placeholder="Sem prazo" clearLabel="Sem prazo" align="end" onChange={(v) => retarget({ ends_on: v })} />
+          </div>
         </div>
         <label className="field">Nome
           <input value={d.name} maxLength={80} required onChange={(e) => { setNamed(true); set({ name: e.target.value }); }} />
@@ -270,7 +271,7 @@ function LogEdit({ log, percent, onClose }: { log: ReadingLog | null; percent?: 
       {log && <p className="muted small" style={{ marginTop: 4 }}>{log.work?.title} · {percent ? `até ${log.page}%` : `até a página ${log.page}`}</p>}
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <div className="two">
-          <label className="field">Dia<input type="date" value={date} max={todayIso()} required onChange={(e) => setDate(e.target.value)} /></label>
+          <div className="field">Dia<DateField label="Dia" value={date} max={todayIso()} onChange={setDate} /></div>
           <label className="field">Páginas lidas<input type="number" inputMode="numeric" min={0} value={pages} onChange={(e) => setPages(e.target.value)} /></label>
         </div>
         <label className="field">Anotação<textarea value={note} maxLength={500} rows={2} onChange={(e) => setNote(e.target.value)} /></label>
