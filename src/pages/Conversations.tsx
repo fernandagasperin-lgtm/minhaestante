@@ -15,7 +15,7 @@ export function ConversationsBody() {
       <ErrorNote error={list.error} />
       {list.data?.length === 0 && (
         <Empty title="Pergunte o que um amigo achou">
-          <p>Na página de um livro que alguém que você segue já leu, toque em “Perguntar”. A conversa fica só entre vocês.</p>
+          <p>As conversas começam no botão “Perguntar”, na página de um livro que um amigo leu.</p>
           <Link to="/" className="btn"><Icon name="users" />Ver o que os amigos leram</Link>
         </Empty>
       )}

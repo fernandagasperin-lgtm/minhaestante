@@ -76,7 +76,6 @@ function Books({ q }: { q: string }) {
   if (term.length < 2) {
     return (
       <div className="searchhint">
-        <p className="muted">Escreva o título ou o autor. Ao abrir o livro, você escolhe se quer ler, está lendo ou já leu.</p>
         <div className="chips">
           <Link to="/escanear" className="btn"><Icon name="barcode" />Escanear o código de barras</Link>
           <Link to="/importar" className="btn"><Icon name="upload" />Adicionar vários de uma vez</Link>

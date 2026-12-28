@@ -179,6 +179,9 @@ export function createServer(db) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const memory = process.argv.includes('--memory');
   const db = await createDb(memory ? undefined : path.join(here, '.data'));
+  // --invite=codigo: liga o cadastro só por convite, como no site, para testar essa jornada aqui.
+  const invite = process.argv.find((x) => x.startsWith('--invite='))?.slice(9);
+  if (invite) await db.query('insert into app.invites values ($1) on conflict do nothing', [invite]);
   const port = Number(process.env.PORT || 54321);
   createServer(db).listen(port, () => {
     console.log(`Banco de testes local em http://localhost:${port} (${memory ? 'em memória' : 'dev/.data'})`);

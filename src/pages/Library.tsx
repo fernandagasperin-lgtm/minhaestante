@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMe } from '../lib/auth';
 import { rpc, type CustomShelf, type Entry, type Patch, type Person, type Visibility, type WorkCard } from '../lib/api';
 import {
   Avatars, BookActions, Cover, ErrorNote, firstName, Icon, Loading, openLog, percentOf, progressLabel, savedMessage, Seg, Sheet, SHORT_LABEL, Slots, statusIcon, toast,
@@ -25,7 +26,7 @@ export function ShelfToggles({ workId }: { workId: string }) {
     mutationFn: (v: { shelf: string; on: boolean }) => rpc('set_shelf_item', { p_shelf: v.shelf, p_work: workId, p_on: v.on }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['shelves'] }),
   });
-  if (!shelves.data?.length) return <p className="muted small">Você ainda não criou estantes. Crie uma em Estante → Minhas estantes.</p>;
+  if (!shelves.data?.length) return null;
   return (
     <div className="chips shelfchips">
       {shelves.data.map((s) => {
@@ -39,6 +40,62 @@ export function ShelfToggles({ workId }: { workId: string }) {
       })}
     </div>
   );
+}
+
+/** Guardar o livro em estantes próprias, ou criar uma na hora, sem sair da página. */
+export function ShelfMenu({ workId }: { workId: string }) {
+  const qc = useQueryClient();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const shelves = useQuery({ queryKey: ['shelves', 'me'], queryFn: () => rpc<CustomShelf[]>('shelves') });
+  const done = () => qc.invalidateQueries({ queryKey: ['shelves'] });
+  const toggle = useMutation({
+    mutationFn: (v: { shelf: string; on: boolean }) => rpc('set_shelf_item', { p_shelf: v.shelf, p_work: workId, p_on: v.on }),
+    onSuccess: done,
+  });
+  const create = useMutation({
+    mutationFn: async (n: string) => {
+      const id = await rpc<string>('save_shelf', { p_shelf: { name: n, visibility: 'friends' } });
+      await rpc('set_shelf_item', { p_shelf: id, p_work: workId, p_on: true });
+    },
+    onSuccess: (_, n) => { toast(`Guardado em “${n}”`); setName(''); done(); },
+  });
+  const inside = shelves.data?.filter((s) => s.works.some((w) => w.id === workId)).length ?? 0;
+  return (
+    <>
+      <button ref={setAnchor} type="button" className="btn shelfbtn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="library" />Estantes{inside > 0 && <b className="count">{inside}</b>}
+      </button>
+      <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} label="Guardar em uma estante" width={280} className="listpop shelfmenu">
+        {(shelves.data?.length ?? 0) > 0 && (
+          <div className="poplist" role="menu" aria-label="Minhas estantes">
+            {shelves.data!.map((s) => {
+              const on = s.works.some((w) => w.id === workId);
+              return (
+                <button key={s.id} type="button" role="menuitemcheckbox" aria-checked={on} aria-selected={on} disabled={toggle.isPending}
+                  onClick={() => toggle.mutate({ shelf: s.id, on: !on })}><span>{s.name}</span>{on && <Icon name="check" />}</button>
+              );
+            })}
+          </div>
+        )}
+        <form className="newshelf" onSubmit={(e) => { e.preventDefault(); if (name.trim()) create.mutate(name.trim()); }}>
+          <input value={name} maxLength={60} placeholder="Nova estante" aria-label="Nome da nova estante" onChange={(e) => setName(e.target.value)} />
+          <button className="btn small" disabled={!name.trim() || create.isPending}>Criar</button>
+        </form>
+        <ErrorNote error={toggle.error ?? create.error} />
+      </Popover>
+    </>
+  );
+}
+
+/** Quando o perfil restringe mais do que a escolha feita aqui, diz quem de fato vai ver. */
+export function PrivacyCap({ choice }: { choice: Visibility }) {
+  const me = useMe();
+  if (choice === 'private') return null;
+  if (me.visibility === 'private') return <small className="muted cap">Seu perfil está privado: por enquanto, só você vê.</small>;
+  if (me.visibility === 'friends' && choice === 'public') return <small className="muted cap">Seu perfil é só para amigos aprovados: só eles veem.</small>;
+  return null;
 }
 
 function ShelfForm({ shelf, onClose }: { shelf: CustomShelf | 'new' | null; onClose: (deleted?: boolean) => void }) {
@@ -65,8 +122,8 @@ function ShelfForm({ shelf, onClose }: { shelf: CustomShelf | 'new' | null; onCl
         <div className="field">Quem vê
           <Seg className="wide" label="Quem vê" value={visibility} onChange={setVisibility}
             options={[{ value: 'private', label: 'Só eu' }, { value: 'friends', label: 'Amigos' }, { value: 'public', label: 'Todos' }]} />
+          <PrivacyCap choice={visibility} />
         </div>
-        {!id && <p className="muted small">Depois, toque em um livro e escolha a estante.</p>}
         <ErrorNote error={save.error ?? remove.error} />
         <div className="foot">
           {id
@@ -195,8 +252,8 @@ export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Per
           {filtered ? (
             <><p className="muted">Nenhum livro com esses filtros.</p><button className="btn small" onClick={clear}>Ver todos</button></>
           ) : own && mine ? (
-            <><p className="muted">Esta estante ainda está vazia. Para guardar um livro aqui, toque na marca sobre a capa dele e escolha “{own.name}”.</p>
-              <button className="btn small" onClick={() => setOpen(null)}>Escolher na minha estante</button></>
+            <><p className="muted">Esta estante ainda está vazia.</p>
+              <button className="btn small" onClick={() => setOpen(null)}>Escolher livros na minha estante</button></>
           ) : <p className="muted">Nenhum livro aqui.</p>}
         </div>
       ) : (
@@ -208,10 +265,11 @@ export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Per
                 {e?.status === 'reading' && <i className="ribbon" aria-hidden="true" />}
                 {mine && e && (
                   <button className={`quick ${e.status ? '' : 'none'}`} onClick={(ev) => setQuick(quick?.work.id === work.id ? null : { work, anchor: ev.currentTarget })} aria-label={`Alterar estado de ${work.title}`}>
-                    <Icon name={statusIcon(e.status)} />{e.status && <b>{SHORT_LABEL[e.status]}</b>}
+                    <Icon name={statusIcon(e.status)} /><b>{e.status ? SHORT_LABEL[e.status] : 'Marcar'}</b>
                   </button>
                 )}
               </div>
+              {dense && e?.status && <span className="densest">{SHORT_LABEL[e.status]}</span>}
               {e?.status === 'reading' && !dense && (
                 mine
                   ? <button className="prog" onClick={() => openLog(work.id)} aria-label={`Registrar leitura de ${work.title}`}><span className="bar"><i style={{ width: `${percentOf(e) ?? 0}%` }} /></span></button>
@@ -233,9 +291,6 @@ export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Per
             <h2 className="h2">{mine ? 'Minhas estantes' : `Estantes de ${firstName(owner!)}`}</h2>
             {mine && <button className="btn small" onClick={() => setForm('new')}><Icon name="plus" />Nova estante</button>}
           </div>
-          {mine && custom.data?.length === 0 && (
-            <p className="muted">Estantes são coleções suas — “Para reler”, “Poesia”, “Emprestados” — e não dependem de o livro estar lido ou não.</p>
-          )}
           <div className="shelfcards">
             {custom.data?.map((s) => (
               <button key={s.id} className="shelfcard" onClick={() => { clear(); setOpen(s.id); window.scrollTo({ top: 0 }); }}>

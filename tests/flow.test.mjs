@@ -547,6 +547,33 @@ if (db) {
   await db.query('delete from app.invites');
 }
 
+group('Privacidade coerente');
+{
+  const eva = await signUp('Eva Sol', 'eva');
+  const year = new Date().getFullYear();
+  await eva.call('update_profile', { p_patch: { visibility: 'public' } });
+  await eva.call('save_goal', { p_goal: { name: 'Meta aberta', kind: 'pages', target: 100, starts_on: year + '-01-01', visibility: 'public' } });
+  const hid = await eva.call('add_book', { p_book: { title: 'Livro Guardado', authors: 'Autora Teste' }, p_patch: { status: 'reading' } });
+  await eva.call('save_goal', { p_goal: { name: 'Terminar o guardado', kind: 'work', target: 100, work_id: hid.work.id, starts_on: year + '-01-01', visibility: 'public' } });
+  eq('perfil público: quem não segue vê as metas abertas', (await davi.call('goals', { p_username: 'eva' })).map((g) => g.name), ['Meta aberta', 'Terminar o guardado']);
+  await eva.call('save_entry', { p_work: hid.work.id, p_patch: { private: true } });
+  eq('meta de um livro escondido não aparece para os outros', (await davi.call('goals', { p_username: 'eva' })).map((g) => g.name), ['Meta aberta']);
+  eq('e continua aparecendo para a dona', (await eva.call('goals')).length, 2);
+  await eva.call('update_profile', { p_patch: { visibility: 'private' } });
+  eq('perfil privado: meta "para todos" não vaza', await davi.call('goals', { p_username: 'eva' }), []);
+  await eva.call('update_profile', { p_patch: { visibility: 'friends' } });
+  eq('perfil só para amigos: quem não segue não vê meta "para todos"', await davi.call('goals', { p_username: 'eva' }), []);
+  await eva.call('update_profile', { p_patch: { visibility: 'public' } });
+  const fechado = await eva.call('save_club', { p: { name: 'Clube Fechado da Eva' } });
+  const aberto = await eva.call('save_club', { p: { name: 'Clube Aberto da Eva', visibility: 'public' } });
+  await eva.call('save_challenge', { p: { name: 'Desafio da Eva', kind: 'pages', target: 100, starts_on: year + '-01-01', ends_on: year + '-12-31' } });
+  const x = await davi.call('profile_extras', { p_username: 'eva' });
+  eq('perfil não mostra clube fechado nem desafio a quem não participa', [x.clubs.map((c) => c.name), x.challenges.length], [['Clube Aberto da Eva'], 0]);
+  const own = await eva.call('profile_extras', { p_username: 'eva' });
+  eq('quem participa continua vendo os seus', [own.clubs.length, own.challenges.length], [2, 1]);
+  void fechado; void aberto;
+}
+
 console.log(`\n${passed} verificações passaram, ${failed} falharam.${db ? '' : `\nContas de teste criadas neste projeto: e-mails terminados em .${run}@${DOMAIN}`}`);
 server?.close();
 process.exit(failed ? 1 : 0);

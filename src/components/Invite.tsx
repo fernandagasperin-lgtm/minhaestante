@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { rpc } from '../lib/api';
-import { Icon, Lettering, Sheet, SLOGAN, toast } from './ui';
+import { copyText, Icon, Lettering, Sheet, SLOGAN, toast } from './ui';
 
 const SHARE_TEXT = 'Quero encontrar você na coalé. Guardo minhas leituras lá e vejo o que os amigos estão lendo.';
 
@@ -11,15 +11,7 @@ export function CopyButton({ text, label = 'Copiar', className = '', children }:
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   async function copy() {
-    try { await navigator.clipboard.writeText(text); } catch {
-      // Sem permissão para a área de transferência: cai na cópia por seleção.
-      const area = document.createElement('textarea');
-      area.value = text; area.setAttribute('readonly', ''); area.style.cssText = 'position:fixed;opacity:0';
-      document.body.appendChild(area); area.select();
-      const ok = document.execCommand('copy');
-      area.remove();
-      if (!ok) { toast('Não foi possível copiar. Selecione o link e copie.'); return; }
-    }
+    if (!(await copyText(text))) { toast('Não foi possível copiar. Selecione o link e copie.'); return; }
     setDone(true);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setDone(false), 1800);

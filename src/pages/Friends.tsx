@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMe } from '../lib/auth';
 import { Icon, InviteButton, Seg } from '../components/ui';
@@ -15,18 +16,26 @@ export default function Friends() {
   const [params, setParams] = useSearchParams();
   const raw = params.get('aba') as Tab | null;
   const tab: Tab = raw && TABS.includes(raw) ? raw : 'pessoas';
+  const [creating, setCreating] = useState(false);
   const n = (count: number) => (count > 0 ? ` · ${count}` : '');
   return (
     <>
       <div className="head">
         <h1 className="h1">Entre amigos</h1>
         <div className="head-action">
-          <Link to="/buscar?aba=pessoas" className="btn"><Icon name="search" />Encontrar amigos</Link>
-          <InviteButton className="btn primary" />
+          {tab === 'pessoas' && (
+            <>
+              <Link to="/buscar?aba=pessoas" className="btn"><Icon name="search" />Encontrar amigos</Link>
+              <InviteButton className="btn primary" />
+            </>
+          )}
+          {tab === 'desafios' && <button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" />Criar desafio</button>}
+          {tab === 'clubes' && <button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" />Criar clube</button>}
         </div>
       </div>
       <div className="shelfbar">
-        <Seg className="scrollx" label="Seções" value={tab} onChange={(v) => setParams(v === 'pessoas' ? {} : { aba: v }, { replace: true })}
+        <Seg className="scrollx" label="Seções" value={tab}
+          onChange={(v) => { setCreating(false); setParams(v === 'pessoas' ? {} : { aba: v }, { replace: true }); }}
           options={[
             { value: 'pessoas', label: `Pessoas${n(me.pending_requests)}` },
             { value: 'conversas', label: `Conversas${n(me.unread_messages)}` },
@@ -36,8 +45,8 @@ export default function Friends() {
       </div>
       {tab === 'pessoas' && <ConnectionsBody />}
       {tab === 'conversas' && <ConversationsBody />}
-      {tab === 'desafios' && <ChallengesTab />}
-      {tab === 'clubes' && <ClubsTab />}
+      {tab === 'desafios' && <ChallengesTab creating={creating} onCreated={() => setCreating(false)} />}
+      {tab === 'clubes' && <ClubsTab creating={creating} onCreated={() => setCreating(false)} />}
     </>
   );
 }

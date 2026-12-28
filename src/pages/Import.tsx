@@ -23,8 +23,8 @@ export class Cancelled extends Error {}
 
 type DefaultMark = Status | 'owned';
 const MARKS: { value: DefaultMark; label: string }[] = [
-  { value: 'owned', label: 'Tenho' }, { value: 'read', label: 'Já li' },
-  { value: 'reading', label: 'Estou lendo' }, { value: 'want', label: 'Quero ler' },
+  { value: 'owned', label: 'Tenho' }, { value: 'read', label: 'Lido' },
+  { value: 'reading', label: 'Lendo' }, { value: 'want', label: 'Quero ler' },
 ];
 
 const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();

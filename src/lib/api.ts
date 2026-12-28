@@ -131,7 +131,7 @@ export async function rpc<T>(fn: string, args?: Record<string, unknown>): Promis
   return data as T;
 }
 
-export const STATUS_LABEL: Record<Status, string> = { read: 'Já li', reading: 'Estou lendo', want: 'Quero ler' };
+export const STATUS_LABEL: Record<Status, string> = { read: 'Lido', reading: 'Lendo', want: 'Quero ler' };
 export const STATUS_VERB: Record<Status, string> = { read: 'leu', reading: 'está lendo', want: 'quer ler' };
 
 export function bookForApi(b: BookInput) {

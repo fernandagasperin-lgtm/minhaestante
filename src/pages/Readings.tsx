@@ -6,6 +6,7 @@ import { useMe } from '../lib/auth';
 import { Bar, Cover, ErrorNote, Icon, Loading, Seg, Sheet, WorkPicker, dayMonth, firstName, openLog, shortDate, toast, todayIso } from '../components/ui';
 import { ReadingCalendar, ReadingRow } from '../components/Reading';
 import { DateField } from '../components/pickers';
+import { PrivacyCap } from './Library';
 
 export const VISIBILITY_LABEL: Record<Visibility, string> = { private: 'Só eu', friends: 'Amigos', public: 'Todos' };
 const KINDS: { value: GoalKind; label: string; hint: string }[] = [
@@ -105,6 +106,7 @@ function GoalSheet({ goal, onClose }: { goal: Goal | GoalKind | null; onClose: (
         <div className="field">Quem vê
           <Seg className="wide" label="Quem vê" value={d.visibility} onChange={(v) => set({ visibility: v })}
             options={[{ value: 'private', label: 'Só eu' }, { value: 'friends', label: 'Amigos' }, { value: 'public', label: 'Todos' }]} />
+          <PrivacyCap choice={d.visibility} />
         </div>
         <ErrorNote error={save.error} />
         <div className="foot">
@@ -304,7 +306,7 @@ function Overview_() {
         </section>
         <section className="card" style={{ marginTop: 40 }}>
           <div className="cardhead"><span className="label">Registros recentes</span></div>
-          {logs.length === 0 && <p className="muted small" style={{ padding: '8px 0' }}>Nenhum registro ainda. <button className="link" onClick={() => openLog()}>Registrar leitura</button></p>}
+          {logs.length === 0 && <p className="muted small" style={{ padding: '8px 0' }}>Nenhum registro ainda.</p>}
           {logs.map((l) => (
             <button key={l.id} className="logrow" onClick={() => setFix(l)}>
               <time className="num">{dayMonth(l.logged_on)}</time>
@@ -331,9 +333,6 @@ export default function Readings() {
     <>
       <div className="head">
         <h1 className="h1">Diário</h1>
-        <div className="head-action">
-          <button className="btn primary" onClick={() => openLog()}><Icon name="bookplus" />Registrar leitura</button>
-        </div>
       </div>
       <div className="shelfbar">
         <Seg label="Seções" value={tab} onChange={(v) => setParams(v === 'geral' ? {} : { aba: v }, { replace: true })}

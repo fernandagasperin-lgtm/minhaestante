@@ -135,7 +135,7 @@ const MARK_ICON: Record<Status | 'own', IconName> = { read: 'check', reading: 'o
 export function Mark({ state }: { state: Status | 'own' }) {
   return <span className={`mark ${state}`}><Icon name={MARK_ICON[state]} /></span>;
 }
-export const SHORT_LABEL: Record<Status, string> = { read: 'Já li', reading: 'Lendo', want: 'Quero ler' };
+export const SHORT_LABEL: Record<Status, string> = { read: 'Lido', reading: 'Lendo', want: 'Quero ler' };
 export const statusIcon = (s: Status | null): IconName => (s ? MARK_ICON[s] : 'plus');
 
 /** Seletor segmentado com o marcador que desliza até a opção escolhida. */
@@ -317,7 +317,7 @@ export function formatFinished(iso: string) {
   return m ? `${MONTHS[m - 1]} de ${y}` : String(y);
 }
 
-export function FinishedDate({ value, busy, save }: { value: string | null; busy: boolean; save: (v: string | null) => void }) {
+export function FinishedDate({ value, busy, save, bare }: { value: string | null; busy: boolean; save: (v: string | null) => void; bare?: boolean }) {
   const { y, m, d } = finishedParts(value);
   const now = new Date();
   const thisYear = now.getFullYear();
@@ -326,7 +326,7 @@ export function FinishedDate({ value, busy, save }: { value: string | null; busy
   const set = (ny: number, nm: number, nd: number) => save(ny ? `${ny}-${pad(nm || 1)}-${pad(nm ? nd || 1 : 1)}` : null);
   return (
     <div className="finished">
-      <span>Terminei em</span>
+      {!bare && <span>Concluí em</span>}
       <Select quiet label="Ano em que terminei" placeholder="ano" search="Digite o ano" disabled={busy} value={y || null} width={150}
         options={[...(y ? [{ value: 0, label: 'Sem data' }] : []), ...Array.from({ length: thisYear - 1939 }, (_, i) => ({ value: thisYear - i, label: String(thisYear - i) }))]}
         onChange={(ny) => set(ny, ny === thisYear && m > now.getMonth() + 1 ? 0 : m, 0)} />
@@ -340,7 +340,7 @@ export function FinishedDate({ value, busy, save }: { value: string | null; busy
           options={[...(d ? [{ value: 0, label: 'Só o mês' }] : []), ...Array.from({ length: maxDay - 1 }, (_, i) => ({ value: i + 2, label: String(i + 2) }))]}
           onChange={(nd) => set(y, m, nd)} />
       )}
-      {!y && <small>opcional</small>}
+      {!y && !bare && <small>opcional</small>}
     </div>
   );
 }
@@ -378,7 +378,7 @@ export function BookActions({ status, owned, finishedOn, isPrivate, save, busy }
 
 /** Mensagem curta para a confirmação depois de salvar. */
 export function savedMessage(patch: Patch) {
-  if ('status' in patch) return patch.status ? { read: 'Marcado como lido', reading: 'Marcado como Lendo', want: 'Na lista Quero ler' }[patch.status] : 'Estado removido';
+  if ('status' in patch) return patch.status ? { read: 'Marcado como Lido', reading: 'Marcado como Lendo', want: 'Marcado como Quero ler' }[patch.status] : 'Estado removido';
   if ('owned' in patch) return patch.owned ? 'Você tem este livro' : 'Tirado dos seus livros';
   if ('private' in patch) return patch.private ? 'Livro escondido dos outros' : 'Livro visível de novo';
   return 'Salvo';
@@ -436,6 +436,18 @@ export function Bar({ value, total, steps, label }: { value: number; total: numb
 /** Abre "Registrar leitura" de qualquer lugar do app; com `workId`, já no livro certo. */
 export const openLog = (workId?: string) => window.dispatchEvent(new CustomEvent('coale:log', { detail: workId ?? null }));
 
+/** Copia um texto; sem permissão para a área de transferência, cai na cópia por seleção. */
+export async function copyText(text: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(text); return true; } catch {
+    const area = document.createElement('textarea');
+    area.value = text; area.setAttribute('readonly', ''); area.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(area); area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  }
+}
+
 /** Monta um link para compartilhar (desafio, clube) que também serve de convite para quem ainda não tem conta. */
 export async function shareLink(param: 'desafio' | 'clube', code: string, title: string, text: string) {
   try {
@@ -446,8 +458,7 @@ export async function shareLink(param: 'desafio' | 'clube', code: string, title:
         if (e instanceof DOMException && e.name === 'AbortError') return;
       }
     }
-    await navigator.clipboard.writeText(url);
-    toast('Link copiado');
+    toast((await copyText(url)) ? 'Link copiado' : 'Não foi possível copiar o link');
   } catch {
     toast('Não foi possível gerar o link agora');
   }

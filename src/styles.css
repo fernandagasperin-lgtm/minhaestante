@@ -1426,3 +1426,54 @@ input:not([type=checkbox]):not([type=radio]):not([type=file]):focus, select:focu
 .shelfcard .minis .cover { margin-left: 0; }
 .myfacts button { white-space: nowrap; }
 .myfacts > div { flex-wrap: wrap; padding: 6px 0; }
+
+/* ---------- refinamentos: perfil compacto, ficha, estante no celular ---------- */
+.rhythm { display: flex; align-items: baseline; gap: 6px 22px; flex-wrap: wrap; padding: 14px 0; margin: 0 0 22px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.rhythm .label { display: inline-flex; align-items: center; gap: 4px; }
+.rhythm .label .ico { width: 11px; height: 11px; }
+.rhythm p { display: flex; gap: 4px 20px; flex-wrap: wrap; flex: 1; font-size: 14px; color: var(--muted); }
+.rhythm p b { color: var(--ink); font-weight: 600; }
+.rhythm .more { display: inline-flex; align-items: center; gap: 4px; }
+.profgoals { margin-bottom: 28px; }
+.titlerow { display: flex; align-items: flex-start; gap: 12px; margin-top: 12px; }
+.titlerow .h1 { flex: 0 1 auto; min-width: 0; font-size: clamp(28px, 3.8vw, 42px); }
+.titlerow .h1.mid { font-size: clamp(24px, 3vw, 32px); }
+.titlerow .h1.long { font-size: clamp(20px, 2.3vw, 25px); line-height: 1.15; letter-spacing: -.02em; }
+.favbtn { flex: none; width: 40px; height: 40px; margin-top: 2px; border-radius: 50%; display: grid; place-items: center; color: var(--faint); transition: color .2s, background .2s; }
+.favbtn .ico { width: 21px; height: 21px; }
+.favbtn.on { color: var(--accent); }
+.favbtn.on .ico { fill: currentColor; }
+@media (hover: hover) { .favbtn:hover { background: var(--hover); color: var(--ink); } .favbtn.on:hover { color: var(--accent); } }
+.shelfbtn .count { margin-left: 2px; }
+.shelfmenu .newshelf { display: flex; gap: 6px; padding: 6px 4px 4px; }
+.shelfmenu .poplist + .newshelf { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 8px; }
+.shelfmenu .newshelf input { min-height: 38px !important; font-size: 14px !important; }
+.myfacts .prog { flex-wrap: wrap; }
+.myfacts .prog b { font-weight: 500; }
+.myfacts .prog .bar, .myfacts .prog [role="progressbar"] { flex-basis: 100%; }
+.myfacts .selectbtn, .myfacts .finished .selectbtn, .myfacts input[type="number"] { min-height: 38px !important; border-radius: 10px; font-size: 14.5px !important; font-weight: 500; background: var(--surface); box-shadow: inset 0 0 0 1px var(--dash); padding: 0 12px; }
+.myfacts .finished { gap: 6px; }
+.cap { display: block; margin-top: 8px; font-size: 12.5px; }
+.grid:not(.dense):not(.start) .meta b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.grid:not(.dense):not(.start) .meta { min-height: 70px; }
+.densest { display: block; margin-top: 6px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .grid:not(.dense) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; }
+  .grid.dense { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 16px 10px; }
+  .grid:not(.dense) .quick b { display: inline; }
+  .grid:not(.dense) .quick:not(.none) { padding: 0 11px 0 8px; }
+  .fab em { display: inline; }
+  .fab span { white-space: normal; line-height: 1.12; text-align: center; }
+  .rhythm { flex-direction: column; gap: 6px; }
+}
+.myfacts .selectbtn { display: inline-flex; flex-direction: row; align-items: center; width: auto; }
+
+/* botões de data e de escolha têm a mesma cara de campo editável dos demais */
+.selectbtn:not(.quiet) { background: var(--surface); box-shadow: inset 0 0 0 1px var(--dash); }
+/* página de privacidade: o slogan vem em destaque, o nome fica pequeno */
+.legal .lettering { width: 52px; }
+.legal .slogan { font-style: normal; font-size: 24px; letter-spacing: -.02em; color: var(--ink); margin-top: 4px; }
+
+/* livro ainda sem estado: o botão diz o que faz, em vez de só um "+" */
+.grid:not(.dense) .quick.none b { display: inline; }
+.grid:not(.dense) .quick.none { padding: 0 11px 0 8px; }

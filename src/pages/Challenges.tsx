@@ -96,22 +96,18 @@ function ChallengeSheet({ open, edit, preset = 2, onClose }: { open: boolean; ed
 const period = (c: Pick<Challenge, 'starts_on' | 'ends_on'>) => `${shortDate(c.starts_on)} a ${shortDate(c.ends_on)}`;
 const scope = (c: Pick<Challenge, 'collective' | 'kind'>) => (c.kind === 'work' ? 'leitura conjunta' : c.collective ? 'meta do grupo' : 'meta individual');
 
-export function ChallengesTab() {
+export function ChallengesTab({ creating: asked, onCreated }: { creating: boolean; onCreated: () => void }) {
   const list = useQuery({ queryKey: ['challenges'], queryFn: () => rpc<Challenge[]>('challenges') });
-  const [creating, setCreating] = useState<number | null>(null);
+  const [preset, setCreating] = useState<number | null>(null);
+  const creating = preset ?? (asked ? 2 : null);
   const none = list.data?.length === 0;
   return (
     <>
-      {!none && (
-        <div className="tabhead">
-          <button className="btn primary" onClick={() => setCreating(2)}><Icon name="plus" />Criar desafio</button>
-        </div>
-      )}
       {list.isLoading && <Loading />}
       <ErrorNote error={list.error} />
       {none && (
         <div className="suggest">
-          <p>Escolha um ponto de partida e convide por link.</p>
+          <p>Comece por um destes e convide por link.</p>
           {PRESETS.map((p, i) => <button key={p.label} onClick={() => setCreating(i)}><span>{p.label}</span><Icon name="next" /></button>)}
         </div>
       )}
@@ -128,7 +124,7 @@ export function ChallengesTab() {
           );
         })}
       </div>
-      <ChallengeSheet open={creating != null} preset={creating ?? 2} onClose={() => setCreating(null)} />
+      <ChallengeSheet open={creating != null} preset={creating ?? 2} onClose={() => { setCreating(null); onCreated(); }} />
     </>
   );
 }
@@ -289,9 +285,9 @@ export function ChallengePage() {
             <p className="small muted">{mineLeft === 0 ? 'Meta cumprida' : need ? `Ritmo necessário: ${need}` : over ? 'Encerrado' : ''}{c.collective && ` · você contribuiu com ${c.mine.toLocaleString('pt-BR')}`}</p>
           </div>
           <div className="chips acts">
-            {!over && <button className="btn primary" onClick={() => openLog(c.work?.id)}><Icon name="book" />Registrar leitura</button>}
+            {!over && c.work && <button className="btn primary" onClick={() => openLog(c.work!.id)}><Icon name="bookplus" />Registrar leitura</button>}
             {c.code && (
-              <button className="btn" onClick={() => shareLink('desafio', c.code!, c.name, `Entra comigo no desafio “${c.name}” na coalé:`)}>
+              <button className={c.work ? 'btn' : 'btn primary'} onClick={() => shareLink('desafio', c.code!, c.name, `Entra comigo no desafio “${c.name}” na coalé:`)}>
                 <Icon name="share" />Convidar
               </button>
             )}

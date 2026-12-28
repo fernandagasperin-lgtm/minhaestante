@@ -5,7 +5,7 @@ import {
   bookForApi, rpc, STATUS_VERB, type BookInput, type CatalogHit, type Entry, type Friend, type Patch, type Status, type WorkPage,
 } from '../lib/api';
 import { cleanIsbn, displayCover, displayTitle } from '../lib/books';
-import { ShelfToggles } from './Library';
+import { ShelfMenu } from './Library';
 import { DateField, Popover } from '../components/pickers';
 import {
   Avatar, Avatars, Bar, Cover, ErrorNote, FinishedDate, firstName, formatFinished, Header, Icon, Loading, Mark, namesOf, openLog, percentOf, progressLabel, savedMessage, Sheet, statusIcon, toast, todayIso,
@@ -62,7 +62,7 @@ function Friends({ friends, workId, title }: { friends: Friend[]; workId: string
     return (
       <section className="booksec">
         <h2 className="label">Entre amigos</h2>
-        <p className="muted">Ninguém que você segue registrou este livro ainda. Quando alguém ler, você pode perguntar o que achou.</p>
+        <p className="muted">Ninguém que você segue registrou este livro ainda.</p>
         <Link to="/buscar?aba=pessoas" className="more">Encontrar amigos<Icon name="next" /></Link>
       </section>
     );
@@ -78,7 +78,6 @@ function Friends({ friends, workId, title }: { friends: Friend[]; workId: string
           <><Avatars people={read} size={34} max={4} /><h2 className="h2">{namesOf(read)} já {read.length > 1 ? 'leram' : 'leu'}</h2></>
         ) : <h2 className="h2">Nenhum amigo terminou ainda</h2>}
       </div>
-      {sorted.some((f) => f.can_ask) && <p className="muted small askhint">Quer saber o que acharam? Pergunte — a conversa fica só entre vocês.</p>}
       {sorted.map((f) => <FriendRow key={f.id} friend={f} onAsk={() => setAsking(f)} />)}
       <Sheet open={!!asking} onClose={() => setAsking(null)} label="Perguntar a um amigo">
         {asking && (
@@ -191,8 +190,8 @@ function AddToShelf({ busy, save }: { busy: boolean; save: (p: Patch) => void })
       <span className="label">Adicionar à minha estante</span>
       <div className="chips">
         <button className="btn primary" disabled={busy} onClick={() => save({ status: 'want' })}><Icon name={statusIcon('want')} />Quero ler</button>
-        <button className="btn" disabled={busy} onClick={() => save({ status: 'reading' })}><Icon name={statusIcon('reading')} />Estou lendo</button>
-        <button className="btn" disabled={busy} onClick={() => save({ status: 'read' })}><Icon name={statusIcon('read')} />Já li</button>
+        <button className="btn" disabled={busy} onClick={() => save({ status: 'reading' })}><Icon name={statusIcon('reading')} />Lendo</button>
+        <button className="btn" disabled={busy} onClick={() => save({ status: 'read' })}><Icon name={statusIcon('read')} />Lido</button>
       </div>
       <button className="more" disabled={busy} onClick={() => save({ owned: true })}>Só tenho o livro, sem marcar leitura</button>
     </div>
@@ -213,6 +212,7 @@ function StateBar({ entry, busy, save }: { entry: Entry; busy: boolean; save: (p
       {entry.status === 'want' && <button className="btn primary" disabled={busy} onClick={() => save({ status: 'reading' })}>Começar a ler</button>}
       {entry.status === 'reading' && <button className="btn primary" onClick={() => openLog(entry.work.id)}><Icon name="bookplus" />Registrar leitura</button>}
       {entry.status === null && <button className="btn primary" disabled={busy} onClick={() => save({ status: 'reading' })}>Começar a ler</button>}
+      <ShelfMenu workId={entry.work.id} />
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} label="Alterar situação de leitura" width={250} className="listpop">
         <div className="poplist" role="menu" aria-label="Situação de leitura">
           {(['want', 'reading', 'read'] as Status[]).map((s) => (
@@ -243,20 +243,19 @@ function MyReading({ entry, busy, save, onEdition }: { entry: Entry; busy: boole
   return (
     <section className="booksec myread">
       <h2 className="label">Minha leitura</h2>
-      {reading && (
-        <div className="progressline">
-          <Bar value={percentOf(entry) ?? 0} total={100} label={progressLabel(entry)} />
-          <span className="small num">{progressLabel(entry)}</span>
-        </div>
-      )}
       <div className="myfacts">
+        {reading && (
+          <div className="prog"><span>Progresso</span><b className="num">{progressLabel(entry)}</b>
+            <Bar value={percentOf(entry) ?? 0} total={100} label={progressLabel(entry)} />
+          </div>
+        )}
         {(reading || read) && (
           <div><span>Comecei em</span>
             <DateField label="Comecei em" value={entry.started_on ?? ''} max={todayIso()} disabled={extra.isPending}
               onChange={(v) => extra.mutate({ started_on: v })} />
           </div>
         )}
-        {read && <div><span>Concluí em</span><FinishedDate value={entry.finished_on} busy={busy} save={(v) => save({ finished_on: v })} /></div>}
+        {read && <div><span>Concluí em</span><FinishedDate bare value={entry.finished_on} busy={busy} save={(v) => save({ finished_on: v })} /></div>}
         {reading && entry.unit === 'page' && (
           <div><label htmlFor="pgs">Páginas da minha edição</label>
             <input id="pgs" type="number" inputMode="numeric" min={1} max={20000} value={total} placeholder="—" disabled={extra.isPending}
@@ -264,34 +263,39 @@ function MyReading({ entry, busy, save, onEdition }: { entry: Entry; busy: boole
               onBlur={() => { if (total !== String(entry.pages_total ?? '')) extra.mutate({ pages_total: total }); }} />
           </div>
         )}
-        <div><span>Minha edição</span><button className="factbtn" onClick={onEdition}>{edText ?? 'Escolher'}<Icon name="next" /></button></div>
+        <div><span>Minha edição</span><button className={`selectbtn ${edText ? '' : 'empty'}`} onClick={onEdition}><span>{edText ?? 'Escolher edição'}</span><Icon name="down" className="chev" /></button></div>
       </div>
       <ErrorNote error={extra.error} />
     </section>
   );
 }
 
-/** Posse, favorito, privacidade e estantes: organização, fora do caminho principal. */
-function Organize({ entry, busy, save }: { entry: Entry; busy: boolean; save: (p: Patch) => void }) {
+/** Favoritar fica ao lado do título: é um gesto, não uma configuração. */
+function FavButton({ entry }: { entry: Entry }) {
   const qc = useQueryClient();
-  const extra = useMutation({
-    mutationFn: (patch: Record<string, unknown>) => rpc<Entry>('set_entry_extra', { p_work: entry.work.id, p_patch: patch }),
-    onSuccess: (_, patch) => { toast(patch.favorite ? 'Nos seus favoritos' : 'Tirado dos favoritos'); qc.invalidateQueries(); },
+  const fav = useMutation({
+    mutationFn: (on: boolean) => rpc<Entry>('set_entry_extra', { p_work: entry.work.id, p_patch: { favorite: on } }),
+    onSuccess: (_, on) => { toast(on ? 'Nos seus favoritos' : 'Tirado dos favoritos'); qc.invalidateQueries(); },
   });
+  return (
+    <button className={`favbtn ${entry.favorite ? 'on' : ''}`} aria-pressed={entry.favorite} disabled={fav.isPending}
+      aria-label={entry.favorite ? 'Tirar dos favoritos' : 'Favoritar'} title={entry.favorite ? 'Tirar dos favoritos' : 'Favoritar'}
+      onClick={() => fav.mutate(!entry.favorite)}><Icon name="star" /></button>
+  );
+}
+
+/** Posse e privacidade: organização, fora do caminho principal. */
+function Organize({ entry, busy, save }: { entry: Entry; busy: boolean; save: (p: Patch) => void }) {
   const toggle = (on: boolean, label: string, change: (v: boolean) => void) => (
     <label className={`toggle ${on ? 'on' : ''}`}>
-      <input type="checkbox" checked={on} disabled={busy || extra.isPending} onChange={(e) => change(e.target.checked)} />
+      <input type="checkbox" checked={on} disabled={busy} onChange={(e) => change(e.target.checked)} />
       <span className="box"><Icon name="check" /></span>{label}
     </label>
   );
   return (
     <section className="organize">
       {toggle(entry.owned, 'Tenho este livro', (v) => save({ owned: v }))}
-      {toggle(entry.favorite, 'É um dos meus favoritos', (v) => extra.mutate({ favorite: v }))}
       {toggle(entry.private, 'Esconder este livro dos outros', (v) => save({ private: v }))}
-      <h4>Minhas estantes</h4>
-      <ShelfToggles workId={entry.work.id} />
-      <ErrorNote error={extra.error} />
     </section>
   );
 }
@@ -373,7 +377,10 @@ export default function Work() {
         <TiltCover title={shown.title} authors={work.authors} url={shown.cover_url} />
         <div className="info">
           <span className="label">{work.authors}{work.year ? ` · ${work.year}` : ''}</span>
-          <h1 className={`h1 ${shown.title.length > 60 ? 'long' : shown.title.length > 32 ? 'mid' : ''}`}>{shown.title}</h1>
+          <div className="titlerow">
+            <h1 className={`h1 ${shown.title.length > 60 ? 'long' : shown.title.length > 32 ? 'mid' : ''}`}>{shown.title}</h1>
+            {mine && (mine.status || mine.owned) && <FavButton entry={mine} />}
+          </div>
           {work.original_title !== shown.title && <p className="muted small orig">Título original: {work.original_title}</p>}
           {mine && (mine.status || mine.owned)
             ? <StateBar entry={mine} busy={save.isPending} save={(p) => save.mutate(p)} />

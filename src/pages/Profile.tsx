@@ -1,13 +1,38 @@
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { rpc, type Entry, type Goal, type Profile, type ProfileExtras } from '../lib/api';
+import { rpc, type Entry, type Goal, type Overview, type Profile, type ProfileExtras } from '../lib/api';
 import { useMe } from '../lib/auth';
-import { Avatar, Cover, ErrorNote, FollowButton, Header, Icon, Loading, Slots, firstName } from '../components/ui';
-import { ReadingCalendar } from '../components/Reading';
+import { Avatar, Cover, ErrorNote, FollowButton, Header, Icon, Loading, Slots } from '../components/ui';
 import { GoalCard } from './Readings';
 import { Shelves } from './Library';
 
 const VISIBILITY = { public: 'perfil público', friends: 'só amigos aprovados', private: 'perfil privado' };
+
+/** O ritmo em uma linha; o calendário inteiro mora no Diário. */
+function Rhythm({ username, mine, hidden }: { username: string; mine: boolean; hidden: boolean }) {
+  const now = new Date();
+  const year = now.getFullYear();
+  const over = useQuery({
+    queryKey: ['overview', mine ? 'me' : username, year],
+    queryFn: () => rpc<Overview | null>('reading_overview', { p_username: mine ? null : username, p_year: year }),
+  });
+  const o = over.data;
+  if (!o || (o.days.length === 0 && o.finished.length === 0)) return null;
+  const month = `${year}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const days = o.days.filter((d) => d.d.startsWith(month));
+  const pages = days.reduce((sum, d) => sum + d.pages, 0);
+  return (
+    <section className="rhythm">
+      <span className="label">Ritmo de leitura{hidden && <> · <Icon name="lock" /> só você vê</>}</span>
+      <p>
+        <span><b className="num">{days.length}</b> {days.length === 1 ? 'dia' : 'dias'} de leitura em {now.toLocaleDateString('pt-BR', { month: 'long' })}</span>
+        {pages > 0 && <span><b className="num">{pages.toLocaleString('pt-BR')}</b> {pages === 1 ? 'página' : 'páginas'}</span>}
+        <span><b className="num">{o.finished.length}</b> {o.finished.length === 1 ? 'livro lido' : 'livros lidos'} em {year}</span>
+      </p>
+      {mine && <Link to="/leituras" className="more">Diário<Icon name="next" /></Link>}
+    </section>
+  );
+}
 
 export default function ProfilePage() {
   const me = useMe();
@@ -19,12 +44,10 @@ export default function ProfilePage() {
     queryKey: ['library', p?.is_me ? 'me' : username], enabled: !!p?.can_view,
     queryFn: () => (p!.is_me ? rpc<Entry[]>('library') : rpc<Entry[] | null>('library', { p_username: username })),
   });
-
   const extras = useQuery({ queryKey: ['extras', username], enabled: !!p?.can_view, queryFn: () => rpc<ProfileExtras | null>('profile_extras', { p_username: username }) });
-  const goals = useQuery({ queryKey: ['goals', p?.is_me ? 'me' : username], enabled: !!p?.can_view, queryFn: () => rpc<Goal[]>('goals', { p_username: username }) });
+  // As minhas metas ficam no Diário; no perfil de outra pessoa aparecem as que ela deixa ver.
+  const goals = useQuery({ queryKey: ['goals', username], enabled: !!p?.can_view && !p.is_me, queryFn: () => rpc<Goal[]>('goals', { p_username: username }) });
   const x = extras.data;
-  const shownGoals = (goals.data ?? []).filter((g) => !p?.is_me || g.visibility !== 'private');
-  const year = new Date().getFullYear();
 
   return (
     <>
@@ -44,8 +67,7 @@ export default function ProfilePage() {
               </div>
               {p.bio && <p className="bio">{p.bio}</p>}
               <p className="stats">
-                {p.counts && <span><b>{p.counts.read}</b> lidos</span>}
-                {x && x.read_year > 0 && <span><b>{x.read_year}</b> em {year}</span>}
+                {p.counts && <span><b>{p.counts.read}</b> {p.counts.read === 1 ? 'lido' : 'lidos'}</span>}
                 <span><b>{p.following}</b> seguindo</span>
                 <span><b>{p.followers}</b> {p.followers === 1 ? 'seguidor' : 'seguidores'}</span>
               </p>
@@ -54,7 +76,7 @@ export default function ProfilePage() {
                   <>
                     <Link to="/ajustes" className="btn small">Editar perfil</Link>
                     <Link to="/amigos" className="btn small line">
-                      <Icon name="users" />Conexões{me.pending_requests > 0 && <b className="count">{me.pending_requests}</b>}
+                      <Icon name="users" />Amigos{me.pending_requests > 0 && <b className="count">{me.pending_requests}</b>}
                     </Link>
                   </>
                 ) : <FollowButton person={p} />}
@@ -79,22 +101,16 @@ export default function ProfilePage() {
               </div>
             </section>
           )}
+          {x && (p.is_me || x.share_reading) && <Rhythm username={p.username} mine={p.is_me} hidden={p.is_me && (!x.share_reading || p.visibility === 'private')} />}
           {x && (x.clubs.length > 0 || x.challenges.length > 0) && (
             <div className="chips" style={{ marginBottom: 22 }}>
               {x.clubs.map((c) => c.member
                 ? <Link key={c.id} to={`/clube/${c.id}`} className="chip"><Icon name="users" />{c.name}</Link>
                 : <span key={c.id} className="chip"><Icon name="users" />{c.name}</span>)}
-              {x.challenges.map((c) => c.member
-                ? <Link key={c.id} to={`/desafio/${c.id}`} className="chip"><Icon name="flag" />{c.name}</Link>
-                : <span key={c.id} className="chip"><Icon name="flag" />{c.name}</span>)}
+              {x.challenges.map((c) => <Link key={c.id} to={`/desafio/${c.id}`} className="chip"><Icon name="flag" />{c.name}</Link>)}
             </div>
           )}
-          {x && (p.is_me ? x.share_reading : true) && (shownGoals.length > 0 || p.can_view) && (
-            <div className="profgrid">
-              {(p.is_me || x.share_reading) && <ReadingCalendar username={p.is_me ? undefined : p.username} name={firstName(p)} />}
-              {shownGoals.length > 0 && <div className="cards one">{shownGoals.map((g) => <GoalCard key={g.id} goal={g} />)}</div>}
-            </div>
-          )}
+          {(goals.data?.length ?? 0) > 0 && <div className="cards profgoals">{goals.data!.map((g) => <GoalCard key={g.id} goal={g} />)}</div>}
           {library.isLoading && <Loading />}
           <ErrorNote error={library.error} />
           {library.data && library.data.length === 0 && (p.is_me ? <Slots /> : <p className="muted pad">Nenhum livro na estante ainda.</p>)}

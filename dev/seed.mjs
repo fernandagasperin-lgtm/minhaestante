@@ -26,7 +26,7 @@ async function book(q) {
 
 async function person(name, username, patch) {
   const c = createClient(URL_, 'chave-anon-local', { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data, error } = await c.auth.signUp({ email: `${username}@demo.local`, password: DEMO_PASSWORD, options: { data: { display_name: name, username } } });
+  const { data, error } = await c.auth.signUp({ email: `${username}@demo.local`, password: DEMO_PASSWORD, options: { data: { display_name: name, username, invite: process.env.SEED_INVITE } } });
   if (error) throw new Error(`${name}: ${error.message}`);
   const call = async (fn, args) => { const r = await c.rpc(fn, args); if (r.error) throw new Error(`${fn}: ${r.error.message}`); return r.data; };
   if (patch) await call('update_profile', { p_patch: patch });

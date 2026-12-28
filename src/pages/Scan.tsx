@@ -114,7 +114,7 @@ export default function Scan() {
               {current.workId && <p>Este livro já está no catálogo.</p>}
               <div className="scan-actions">
                 <button className="btn primary" onClick={() => add({ owned: true })}>Tenho</button>
-                <button className="btn" onClick={() => mark('read')}>Já li</button>
+                <button className="btn" onClick={() => mark('read')}>Lido</button>
                 <button className="btn" onClick={() => mark('want')}>Quero ler</button>
                 <button className="btn" onClick={skip}>Pular</button>
               </div>

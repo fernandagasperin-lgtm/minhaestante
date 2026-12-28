@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { rpc, type Me } from '../lib/api';
 import { useMe } from '../lib/auth';
 import { Select } from '../components/pickers';
-import { Seg, ErrorNote, Header } from '../components/ui';
+import { Seg, ErrorNote, Header, toast } from '../components/ui';
 
 const VISIBILITY: { value: Me['visibility']; label: string; hint: string }[] = [
   { value: 'public', label: 'Público', hint: 'Qualquer pessoa cadastrada vê sua estante e pode seguir você.' },
@@ -26,11 +26,23 @@ export default function Settings() {
     visibility: me.visibility, requests_from: me.requests_from, language: me.language, share_reading: me.share_reading ?? true,
   });
   const save = useMutation({
-    mutationFn: () => rpc<Me>('update_profile', { p_patch: form }),
+    mutationFn: (next: typeof form | void) => rpc<Me>('update_profile', { p_patch: next ?? form }),
     onSuccess: () => qc.invalidateQueries(),
   });
   const [tab, setTab] = useState<'perfil' | 'preferencias' | 'privacidade'>('perfil');
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { save.reset(); setForm({ ...form, [k]: v }); };
+
+  /** Escolhas (privacidade, idioma) valem na hora; só os campos de texto esperam o Salvar. */
+  const choose = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => {
+    const prev = form;
+    const next = { ...form, [k]: v };
+    setForm(next);
+    // Nome, usuário e bio ainda não salvos não entram junto: vão pelo botão Salvar.
+    save.mutate({ ...next, display_name: me.display_name, username: me.username, bio: me.bio ?? '' }, {
+      onSuccess: () => toast('Alteração salva'),
+      onError: () => setForm(prev),
+    });
+  };
 
   return (
     <>
@@ -56,7 +68,7 @@ export default function Settings() {
 
         {tab === 'preferencias' && <>
         <div className="field">Idioma em que você costuma ler
-          <Select className="block" label="Idioma" value={form.language} onChange={(v) => set('language', v)} search={LANGUAGES.length > 8 ? 'Buscar idioma' : undefined}
+          <Select className="block" label="Idioma" value={form.language} onChange={(v) => choose('language', v)} search={LANGUAGES.length > 8 ? 'Buscar idioma' : undefined}
             options={LANGUAGES.map(([v, l]) => ({ value: v, label: l }))} />
           <small className="muted">Títulos e capas aparecem nesse idioma quando houver.</small>
         </div>
@@ -68,7 +80,7 @@ export default function Settings() {
           <div className="radiocards">
             {VISIBILITY.map((o) => (
               <label key={o.value} className={form.visibility === o.value ? 'on' : ''}>
-                <input type="radio" name="visibility" checked={form.visibility === o.value} onChange={() => set('visibility', o.value)} />
+                <input type="radio" name="visibility" checked={form.visibility === o.value} onChange={() => choose('visibility', o.value)} />
                 <span><strong>{o.label}</strong><small>{o.hint}</small></span>
                 <i aria-hidden="true" />
               </label>
@@ -79,8 +91,10 @@ export default function Settings() {
         <fieldset>
           <legend>Diário de leitura</legend>
           <label className="check tall">
-            <input type="checkbox" checked={form.share_reading} onChange={(e) => set('share_reading', e.target.checked)} />
-            <span><strong>Mostrar meu calendário de leitura</strong><small>Quem vê sua estante também vê os dias em que você leu e os livros do ano. Metas têm visibilidade própria.</small></span>
+            <input type="checkbox" checked={form.share_reading && form.visibility !== 'private'} disabled={form.visibility === 'private'} onChange={(e) => choose('share_reading', e.target.checked)} />
+            <span><strong>Mostrar meu ritmo de leitura</strong><small>{form.visibility === 'private'
+              ? 'Com o perfil privado, ninguém vê.'
+              : 'Quem vê sua estante também vê os dias em que você leu e os livros do ano.'}</small></span>
           </label>
         </fieldset>
 
@@ -88,19 +102,21 @@ export default function Settings() {
           <legend>Quem pode pedir sua opinião sobre um livro</legend>
           <div className="radiocards">
             {REQUESTS.map((o) => (
-              <label key={o.value} className={form.requests_from === o.value ? 'on' : ''}>
-                <input type="radio" name="requests" checked={form.requests_from === o.value} onChange={() => set('requests_from', o.value)} />
+              <label key={o.value} className={(form.visibility === 'private' ? o.value === 'nobody' : form.requests_from === o.value) ? 'on' : ''}>
+                <input type="radio" name="requests" disabled={form.visibility === 'private'} checked={form.visibility === 'private' ? o.value === 'nobody' : form.requests_from === o.value} onChange={() => choose('requests_from', o.value)} />
                 <span><strong>{o.label}</strong></span>
                 <i aria-hidden="true" />
               </label>
             ))}
           </div>
-          <small className="muted">Livros que você esconder individualmente nunca aparecem para ninguém.</small>
+          <small className="muted">{form.visibility === 'private'
+            ? 'Com o perfil privado, ninguém pode pedir.'
+            : 'Livros que você esconder nunca aparecem para ninguém. Estantes e metas seguem a escolha de cada uma, sem passar da regra acima.'}</small>
         </fieldset>
         </>}
 
         <ErrorNote error={save.error} />
-        <button className="btn primary block" disabled={save.isPending}>{save.isSuccess ? 'Salvo' : 'Salvar'}</button>
+        {tab === 'perfil' && <button className="btn primary block" disabled={save.isPending}>{save.isSuccess ? 'Salvo' : 'Salvar'}</button>}
       </form>
     </>
   );

@@ -24,7 +24,7 @@ export function ConnectionsBody() {
         <section className="card friendsempty">
           <div>
             <h3 className="h2">Quem você gostaria de encontrar aqui?</h3>
-            <p className="muted">Siga alguém para ver a estante dela, descobrir livros em comum e pedir uma opinião. Procure quem já está aqui ou convide alguém.</p>
+            <p className="muted">Procure quem já está na coalé ou convide alguém.</p>
           </div>
         </section>
       )}

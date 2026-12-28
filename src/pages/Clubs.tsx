@@ -43,12 +43,13 @@ function ClubForm({ open, edit, onClose }: { open: boolean; edit?: Club; onClose
 /** Monograma do clube: enquanto não há imagem, as iniciais sobre a cor da marca. */
 const Mono = ({ name }: { name: string }) => <span className="mono" aria-hidden="true">{name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</span>;
 
-export function ClubsTab() {
+export function ClubsTab({ creating: asked, onCreated }: { creating: boolean; onCreated: () => void }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const list = useQuery({ queryKey: ['clubs'], queryFn: () => rpc<ClubRow[]>('clubs') });
   const open = useQuery({ queryKey: ['clubs', 'open'], queryFn: () => rpc<ClubRow[]>('discover_clubs') });
-  const [creating, setCreating] = useState(false);
+  const [own, setCreating] = useState(false);
+  const creating = own || asked;
   const join = useMutation({
     mutationFn: (id: string) => rpc<string>('join_public_club', { p_id: id }),
     onSuccess: (id) => { toast('Você entrou no clube'); qc.invalidateQueries(); navigate(`/clube/${id}`); },
@@ -56,11 +57,6 @@ export function ClubsTab() {
   const none = list.data?.length === 0;
   return (
     <>
-      {!none && (
-        <div className="tabhead">
-          <button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" />Criar clube</button>
-        </div>
-      )}
       {list.isLoading && <Loading />}
       <ErrorNote error={list.error ?? join.error} />
       {none && (
@@ -96,7 +92,7 @@ export function ClubsTab() {
           ))}
         </section>
       )}
-      {creating && <ClubForm open onClose={() => setCreating(false)} />}
+      {creating && <ClubForm open onClose={() => { setCreating(false); onCreated(); }} />}
     </>
   );
 }
