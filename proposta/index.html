@@ -4,382 +4,439 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="robots" content="noindex, nofollow" />
-<title>Estante — proposta visual</title>
+<title>Estante — proposta visual (2ª rodada)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <style>
 /* =====================================================================
-   ESTANTE — sistema visual (proposta)
-   Base herdada da versão original ("Lumina"): cinza-azulado frio, tinta
-   azul-marinho, um único acento azul, navegação flutuante em pílula e
-   rótulos em caixa alta espaçada. Ícones no estilo Lucide (licença ISC).
-   Fontes Geist e Geist Mono (licença OFL).
+   ESTANTE — sistema visual "Lumina" (proposta, 2ª rodada)
+   Paleta fria, um acento azul, navegação flutuante, rótulos em caixa alta.
+   Fontes Geist / Geist Mono (OFL). Ícones no estilo Lucide (ISC).
    ===================================================================== */
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { font-family: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; background: #05070c; color: #e8ecf3; -webkit-font-smoothing: antialiased; overflow: hidden; }
 button, input, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; border: 0; background: none; padding: 0; }
+button { cursor: pointer; border: 0; background: none; padding: 0; text-align: inherit; }
 a { color: inherit; text-decoration: none; }
 
 /* ---------- barra da proposta (fora do produto) ---------- */
-.pbar { height: 48px; display: flex; align-items: center; gap: 14px; padding: 0 14px; background: #05070c; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 12.5px; }
+.pbar { height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: #05070c; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 12.5px; }
 .pbar b { font-weight: 600; white-space: nowrap; }
 .pbar .screens { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; }
 .pbar .screens::-webkit-scrollbar { display: none; }
-.pbar .screens a { padding: 6px 10px; border-radius: 999px; color: #8b97ab; white-space: nowrap; transition: color .15s, background .15s; }
+.pbar .screens a { padding: 6px 10px; border-radius: 999px; color: #9aa6ba; white-space: nowrap; }
 .pbar .screens a:hover { color: #fff; }
 .pbar .screens a.on { background: rgba(255,255,255,.1); color: #fff; }
 .pbar .tog { display: flex; background: rgba(255,255,255,.07); border-radius: 999px; padding: 2px; flex: none; }
-.pbar .tog button { padding: 5px 11px; border-radius: 999px; color: #8b97ab; font-size: 12px; }
+.pbar .tog button { padding: 5px 10px; border-radius: 999px; color: #9aa6ba; font-size: 12px; white-space: nowrap; }
 .pbar .tog button.on { background: #fff; color: #05070c; }
 .stage { height: calc(100% - 48px); display: grid; place-items: center; overflow: hidden; }
 .device { width: 100%; height: 100%; position: relative; overflow: hidden; transition: width .35s cubic-bezier(.2,.8,.2,1), height .35s cubic-bezier(.2,.8,.2,1), border-radius .35s; }
 .stage[data-view="mobile"] .device { width: 390px; height: min(844px, calc(100% - 32px)); border-radius: 44px; box-shadow: 0 0 0 10px #151a24, 0 0 0 11px rgba(255,255,255,.12); }
+@media (max-width: 900px) { .pbar b { display: none; } }
 @media (max-width: 760px) {
-  .pbar b, .pbar .tog.view { display: none; }
+  .pbar .tog.view { display: none; }
   .stage[data-view] .device { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
 }
 
 /* ---------- tokens ---------- */
 .app {
-  --bg: #F3F5F8; --surface: #FFFFFF; --sunk: #E8ECF2; --ink: #0B1220; --muted: #5F6B7E; --faint: #97A2B4;
-  --line: rgba(11,18,32,.08); --accent: #2563EB; --accent-soft: rgba(37,99,235,.10); --on-accent: #fff;
-  --dock: #0B1220; --dock-ink: #fff; --dock-muted: rgba(255,255,255,.55); --dock-line: transparent;
+  --bg: #F3F5F8; --surface: #FFFFFF; --sunk: #E7EBF1; --ink: #0B1220; --muted: #4A5568; --faint: #647084;
+  --line: rgba(11,18,32,.10); --dash: rgba(11,18,32,.22); --accent: #2563EB; --accent-soft: rgba(37,99,235,.10); --on-accent: #fff;
+  --dock: #0B1220; --dock-ink: #fff; --dock-muted: rgba(255,255,255,.66); --dock-on: rgba(255,255,255,.14); --dock-line: transparent;
   --shadow: 0 1px 2px rgba(11,18,32,.06), 0 8px 24px -8px rgba(11,18,32,.14);
   --cover-shadow: 0 1px 2px rgba(11,18,32,.10), 0 10px 22px -10px rgba(11,18,32,.28);
-  --av-bg: 86%; --av-ink: 30%;
+  --av-bg: 86%; --av-ink: 28%;
+  --nc0: #E2E7EF; --nc0i: #0B1220; --nc1: #17223B; --nc1i: #EEF2F8; --nc2: #DAE5FC; --nc2i: #12306F; --nc3: #CAD2DE; --nc3i: #0B1220;
   --ease: cubic-bezier(.2,.8,.2,1);
   container-type: size; container-name: app;
   position: absolute; inset: 0; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.45;
   transition: background .3s, color .3s;
 }
 .app[data-theme="dark"] {
-  --bg: #080C14; --surface: #111927; --sunk: #0D1320; --ink: #EDF1F7; --muted: #94A1B6; --faint: #5C697E;
-  --line: rgba(255,255,255,.08); --accent: #6394FF; --accent-soft: rgba(99,148,255,.16); --on-accent: #06102A;
-  --dock: #18212F; --dock-ink: #EDF1F7; --dock-muted: rgba(237,241,247,.5); --dock-line: rgba(255,255,255,.08);
+  --bg: #080C14; --surface: #111927; --sunk: #0E1522; --ink: #EDF1F7; --muted: #AAB5C7; --faint: #8794A9;
+  --line: rgba(255,255,255,.10); --dash: rgba(255,255,255,.24); --accent: #6E9BFF; --accent-soft: rgba(110,155,255,.16); --on-accent: #06102A;
+  --dock: #18212F; --dock-ink: #EDF1F7; --dock-muted: rgba(237,241,247,.62); --dock-on: rgba(255,255,255,.10); --dock-line: rgba(255,255,255,.10);
   --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 28px -10px rgba(0,0,0,.6);
   --cover-shadow: 0 1px 2px rgba(0,0,0,.5), 0 12px 24px -10px rgba(0,0,0,.7);
-  --av-bg: 26%; --av-ink: 84%;
+  --av-bg: 26%; --av-ink: 86%;
+  --nc0: #1A2434; --nc0i: #E6ECF5; --nc1: #0F1A33; --nc1i: #DCE6F7; --nc2: #172A55; --nc2i: #D2E1FF; --nc3: #242F41; --nc3i: #E6ECF5;
 }
 .scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-.page { max-width: 1120px; margin: 0 auto; padding: 0 32px 140px; }
-.view-enter { animation: enter .32s var(--ease) both; }
-@keyframes enter { from { opacity: 0; transform: translateY(8px); } }
+.page { max-width: 1120px; margin: 0 auto; padding: 0 32px 150px; }
+.view-enter { animation: enter .28s var(--ease) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .app *, .app *::before, .app *::after { animation: none !important; transition-duration: .01ms !important; } }
 
 /* ---------- tipografia ---------- */
-.label { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); font-weight: 500; }
-.h1 { font-size: clamp(28px, 4.2cqw, 44px); line-height: 1.04; letter-spacing: -.035em; font-weight: 600; margin: 0; text-wrap: balance; }
-.h2 { font-size: 20px; letter-spacing: -.02em; font-weight: 600; margin: 0; }
+.label { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); font-weight: 500; }
+.h1 { font-size: clamp(28px, 4.2cqw, 44px); line-height: 1.05; letter-spacing: -.035em; font-weight: 600; margin: 0; text-wrap: balance; }
+.h2 { font-size: 19px; letter-spacing: -.02em; font-weight: 600; margin: 0; line-height: 1.25; }
 .muted { color: var(--muted); }
 .num { font-variant-numeric: tabular-nums; }
 .ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+b, strong { font-weight: 600; }
 
 /* ---------- topo ---------- */
-.top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 6px; height: 60px; padding: 0 32px; max-width: 1184px; margin: 0 auto; }
-.top::before { content: ''; position: absolute; inset: 0 -100vw; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); z-index: -1; }
+.top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 6px; height: 60px; padding: 0 max(32px, calc((100cqw - 1120px) / 2 + 32px)); }
+.top::before { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 84%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); z-index: -1; }
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; letter-spacing: -.03em; font-size: 17px; margin-right: auto; }
-.brand i { display: flex; align-items: flex-end; gap: 2.5px; height: 16px; }
-.brand i s { width: 3.5px; border-radius: 1px; background: var(--ink); }
-.brand i s:nth-child(1) { height: 11px; } .brand i s:nth-child(2) { height: 16px; background: var(--accent); } .brand i s:nth-child(3) { height: 13px; }
-.iconbtn { width: 38px; height: 38px; border-radius: 999px; display: grid; place-items: center; color: var(--muted); position: relative; transition: background .15s, color .15s, transform .15s var(--ease); }
+.glyph { display: inline-flex; align-items: flex-end; gap: 2.5px; height: 16px; }
+.glyph s { width: 3.5px; border-radius: 1px; background: currentColor; }
+.glyph s:nth-child(1) { height: 11px; } .glyph s:nth-child(2) { height: 16px; background: var(--accent); } .glyph s:nth-child(3) { height: 13px; }
+.iconbtn { width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center; color: var(--muted); position: relative; transition: background .15s, color .15s, transform .15s var(--ease); }
 .iconbtn:hover { background: var(--sunk); color: var(--ink); }
 .iconbtn:active { transform: scale(.92); }
-.iconbtn .dot { position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+.iconbtn .dot { position: absolute; top: 9px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
 
-/* ---------- avatar ---------- */
+/* ---------- pessoas ---------- */
 .av { --s: 32px; width: var(--s); height: var(--s); border-radius: 50%; display: inline-grid; place-items: center; flex: none; font-size: calc(var(--s) * .38); font-weight: 600; letter-spacing: -.02em;
   background: hsl(var(--h) 60% var(--av-bg)); color: hsl(var(--h) 55% var(--av-ink)); box-shadow: 0 0 0 2px var(--ring, var(--bg)); }
-.avs { display: inline-flex; }
-.avs .av + .av { margin-left: calc(var(--s, 32px) * -.3); }
-.avs .av { transition: transform .2s var(--ease); }
-.avs:hover .av + .av { transform: translateX(calc(var(--s, 32px) * .12)); }
+.avs { display: inline-flex; flex: none; }
+.avs .av + .av { margin-left: calc(var(--s, 32px) * -.28); }
 .avs .more { background: var(--sunk); color: var(--muted); }
+/* estado de leitura, sempre junto de texto: leu = marca cheia; lendo = contorno no acento; quer ler = contorno neutro */
+.mark { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; flex: none; }
+.mark .ico { width: 11px; height: 11px; stroke-width: 2.4; }
+.mark.read { background: var(--accent); color: var(--on-accent); }
+.mark.reading { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); }
+.mark.want { box-shadow: inset 0 0 0 1.5px var(--faint); color: var(--faint); }
 
-/* ---------- capa ---------- */
-.cover { display: block; position: relative; aspect-ratio: 2/3; border-radius: 5px; overflow: hidden; background: var(--sunk); box-shadow: var(--cover-shadow); transition: transform .25s var(--ease), box-shadow .25s; }
-.cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.duo .fb *, .ctx .fb *, .conv .fb * { display: none; }
-.cover .fb { position: absolute; inset: 0; padding: 12% 10%; display: flex; flex-direction: column; justify-content: space-between; background: linear-gradient(160deg, hsl(calc(205 + var(--h) / 12) 26% 27%), hsl(calc(210 + var(--h) / 12) 32% 16%)); color: #E6ECF5; }
-.cover .fb b { font-size: clamp(11px, 1.05em, 17px); line-height: 1.12; letter-spacing: -.02em; font-weight: 600; }
-.cover .fb i { font-style: normal; font-size: .72em; opacity: .75; }
-.cover::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), inset 3px 0 0 rgba(255,255,255,.10), inset 4px 0 0 rgba(0,0,0,.06); pointer-events: none; }
-a.cover:hover, .tile:hover .cover { transform: translateY(-4px); }
+/* ---------- capa: proporção real, sem corte ---------- */
+.cover { display: block; position: relative; border-radius: 4px; overflow: hidden; background: var(--sunk); box-shadow: var(--cover-shadow); transition: transform .22s var(--ease), box-shadow .22s; }
+.cover img { display: block; width: 100%; height: auto; }
+.cover:not(.has):not(.none) { aspect-ratio: 2/3; }
+.cover::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(128,140,160,.18), inset 3px 0 0 rgba(255,255,255,.10); pointer-events: none; }
+@media (hover: hover) { a.cover:hover { transform: translateY(-3px); } }
+/* livro sem capa: lombada tipográfica do próprio sistema */
+.cover .fb { display: none; }
+.cover.none { aspect-ratio: 2/3; container-type: inline-size; background: var(--c); color: var(--ci); }
+.cover.none .fb { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 11cqw 10cqw 10cqw 13cqw; background-image: radial-gradient(color-mix(in srgb, currentColor 14%, transparent) 1px, transparent 1px); background-size: 7cqw 7cqw; background-position: 3cqw 3cqw; }
+.cover.none .fb::before { content: ''; position: absolute; left: 5cqw; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, currentColor 22%, transparent); }
+.cover.none .fb em { font-family: 'Geist Mono', monospace; font-style: normal; font-size: 5.6cqw; letter-spacing: .1em; text-transform: uppercase; opacity: .8; line-height: 1.35; background: var(--c); align-self: flex-start; box-shadow: 0 0 0 1.5cqw var(--c); }
+.cover.none .fb b { margin-top: auto; font-size: 12.5cqw; line-height: 1.04; letter-spacing: -.035em; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; background: var(--c); box-shadow: 0 0 0 1.5cqw var(--c); align-self: flex-start; }
+.cover.none .fb .glyph { margin-top: 8cqw; height: 9cqw; gap: 1.4cqw; }
+.cover.none .fb .glyph s { width: 2cqw; } .cover.none .fb .glyph s:nth-child(1) { height: 6cqw; } .cover.none .fb .glyph s:nth-child(2) { height: 9cqw; } .cover.none .fb .glyph s:nth-child(3) { height: 7.4cqw; }
+@container (max-width: 72px) { .cover.none .fb em, .cover.none .fb b { display: none; } .cover.none .fb { justify-content: flex-end; background-image: none; } }
+.nc0 { --c: var(--nc0); --ci: var(--nc0i); } .nc1 { --c: var(--nc1); --ci: var(--nc1i); } .nc2 { --c: var(--nc2); --ci: var(--nc2i); } .nc3 { --c: var(--nc3); --ci: var(--nc3i); }
+/* lugar vazio na estante */
+.slot { aspect-ratio: 2/3; border-radius: 6px; border: 1.5px dashed var(--dash); display: grid; place-items: center; color: var(--faint); }
+.slot.add { border-style: solid; border-color: var(--accent); color: var(--accent); background: var(--accent-soft); transition: transform .2s var(--ease); }
+.slot.add:active { transform: scale(.97); }
+.slot.add .ico { width: 24px; height: 24px; }
 
 /* ---------- botões, chips, segmentado ---------- */
 .btn { height: 44px; padding: 0 20px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 550; font-size: 14.5px; background: var(--ink); color: var(--bg); transition: transform .15s var(--ease), opacity .15s, background .2s; position: relative; overflow: hidden; white-space: nowrap; }
 .btn:hover { opacity: .9; } .btn:active { transform: scale(.97); }
 .btn.ghost { background: var(--sunk); color: var(--ink); }
-.btn.line { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
-.btn.sm { height: 34px; padding: 0 14px; font-size: 13px; }
+.btn.line { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--dash); }
+.btn.accent { background: var(--accent); color: var(--on-accent); }
+.btn.sm { height: 36px; padding: 0 14px; font-size: 13.5px; }
 .btn.block { width: 100%; }
-.btn.on { background: var(--accent); color: var(--on-accent); }
-/* troca de ação: o rótulo sai por cima, a confirmação entra por baixo */
 .swap { display: inline-grid; }
 .swap > span { grid-area: 1/1; display: inline-flex; align-items: center; gap: 7px; justify-content: center; transition: transform .28s var(--ease), opacity .2s; }
 .swap > .b { transform: translateY(120%); opacity: 0; }
 .on > .swap > .a, .done > .swap > .a { transform: translateY(-120%); opacity: 0; }
 .on > .swap > .b, .done > .swap > .b { transform: none; opacity: 1; }
+.btn.follow.on { background: var(--sunk); color: var(--ink); }
 
 .seg { position: relative; display: inline-flex; background: var(--sunk); border-radius: 999px; padding: 3px; max-width: 100%; }
-.seg button { position: relative; z-index: 1; height: 34px; padding: 0 15px; border-radius: 999px; font-size: 13.5px; font-weight: 500; color: var(--muted); display: inline-flex; align-items: center; gap: 7px; transition: color .2s; white-space: nowrap; }
+.seg button { position: relative; z-index: 1; height: 36px; padding: 0 15px; border-radius: 999px; font-size: 13.5px; font-weight: 500; color: var(--muted); display: inline-flex; align-items: center; gap: 7px; transition: color .2s; white-space: nowrap; }
 .seg button.on { color: var(--ink); }
-.seg button small { font-family: 'Geist Mono', monospace; font-size: 10.5px; color: var(--faint); }
-.seg .thumb { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: 999px; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.10), 0 0 0 1px var(--line); transition: transform .32s var(--ease), width .32s var(--ease); }
+.seg button small { font-family: 'Geist Mono', monospace; font-size: 11px; color: var(--faint); }
+.seg .thumb { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: 999px; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.10), 0 0 0 1px var(--line); transition: transform .3s var(--ease), width .3s var(--ease), opacity .2s; }
 .seg.scrollx { overflow-x: auto; scrollbar-width: none; }
+.seg.wide { display: flex; } .seg.wide button { flex: 1; justify-content: center; }
 
-.chip { height: 32px; padding: 0 13px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); transition: background .18s, color .18s, box-shadow .18s, transform .15s var(--ease); }
-.chip:hover { color: var(--ink); } .chip:active { transform: scale(.95); }
+.chip { height: 34px; padding: 0 13px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--muted); box-shadow: inset 0 0 0 1px var(--dash); transition: background .18s, color .18s, box-shadow .18s, transform .15s var(--ease); white-space: nowrap; }
+.chip:active { transform: scale(.95); }
 .chip.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px transparent; }
 .chip .ico { width: 14px; height: 14px; }
-
-/* ---------- dock: navegação e busca no mesmo objeto ---------- */
-.dock { position: absolute; z-index: 20; left: 50%; bottom: 22px; transform: translateX(-50%); height: 58px; padding: 0 7px; border-radius: 999px; background: var(--dock); color: var(--dock-ink); display: flex; align-items: center; box-shadow: 0 0 0 1px var(--dock-line), 0 18px 40px -12px rgba(0,0,0,.45); transition: opacity .25s, transform .35s var(--ease); }
-.dock.hidden { opacity: 0; transform: translate(-50%, 90px); pointer-events: none; }
-.dock .items { display: flex; align-items: center; gap: 2px; overflow: hidden; max-width: 260px; transition: max-width .38s var(--ease), opacity .2s; }
-.dock .d { width: 46px; height: 46px; border-radius: 999px; display: grid; place-items: center; color: var(--dock-muted); position: relative; transition: color .18s, background .18s, transform .18s var(--ease); transform-origin: 50% 100%; }
-.dock .d .ico { width: 21px; height: 21px; }
-.dock .d:hover { color: var(--dock-ink); }
-.dock .d.on { color: #fff; background: var(--accent); }
-.app[data-theme="dark"] .dock .d.on { color: var(--on-accent); }
-.dock .d[data-tip]::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 14px); left: 50%; transform: translate(-50%, 4px) scale(.94); padding: 5px 9px; border-radius: 8px; background: var(--dock); color: var(--dock-ink); font-size: 11.5px; font-weight: 500; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s, transform .2s var(--ease); box-shadow: 0 0 0 1px var(--dock-line); }
-.dock .d:hover::after { opacity: 1; transform: translate(-50%, 0) scale(1); }
-.dock .field { display: flex; align-items: center; gap: 10px; max-width: 0; opacity: 0; overflow: hidden; transition: max-width .42s var(--ease), opacity .2s, padding .3s; }
-.dock .field input { width: 340px; background: none; border: 0; outline: 0; font-size: 15.5px; color: var(--dock-ink); }
-.dock .field input::placeholder { color: var(--dock-muted); }
-.dock .field kbd { font-family: 'Geist Mono', monospace; font-size: 10.5px; color: var(--dock-muted); border: 1px solid rgba(255,255,255,.18); border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
-.dock.search .items { max-width: 0; opacity: 0; }
-.dock.search .field { max-width: 520px; opacity: 1; padding: 0 6px 0 14px; }
-.dock.search .field .ico { color: var(--dock-muted); }
-
-/* ---------- início ---------- */
-.now { display: flex; gap: 26px; overflow-x: auto; padding: 8px 2px 22px; scrollbar-width: none; }
-.now::-webkit-scrollbar { display: none; }
-.duo { flex: none; display: flex; align-items: center; gap: 12px; }
-.duo .cover { width: 46px; }
-.duo .who { font-size: 13.5px; font-weight: 550; line-height: 1.25; }
-.duo .who span { display: block; font-weight: 400; color: var(--muted); max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pin { position: relative; }
-.pin > .av { position: absolute; left: -9px; bottom: -9px; --ring: var(--bg); }
-.wall { display: grid; grid-template-columns: repeat(6, 1fr); gap: 34px 26px; grid-auto-flow: dense; }
-.tile { display: block; min-width: 0; }
-.tile.big { grid-column: span 2; grid-row: span 2; }
-.tile .cap { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding-left: 16px; font-size: 13px; color: var(--muted); min-width: 0; }
-.tile .cap b { color: var(--ink); font-weight: 550; }
-.tile .cap span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tile .cap time { margin-left: auto; font-family: 'Geist Mono', monospace; font-size: 10.5px; color: var(--faint); flex: none; }
-.tile.big .title { font-size: 19px; font-weight: 600; letter-spacing: -.02em; margin: 6px 0 0 16px; }
-.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 26px 0 22px; flex-wrap: wrap; }
-
-/* ---------- grade de acervo ---------- */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 30px 24px; }
-.grid.dense { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 18px 14px; }
-.grid .meta { margin-top: 11px; font-size: 13px; line-height: 1.3; }
-.grid .meta b { font-weight: 550; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.grid .meta span { color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.grid.dense .meta { display: none; }
-.grid .it { min-width: 0; animation: pop .4s var(--ease) both; animation-delay: calc(var(--i) * 22ms); }
-@keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.97); } }
-.friends-line { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 12px; color: var(--muted); --s: 20px; }
-.friends-line .av { --s: 20px; }
-.empty { padding: 70px 0; text-align: center; color: var(--muted); }
-
-/* ---------- perfil ---------- */
-.prof { display: flex; gap: 28px; align-items: center; padding: 34px 0 30px; }
-.prof .av { --s: 104px; --ring: transparent; }
-.prof .handle { font-family: 'Geist Mono', monospace; font-size: 12px; color: var(--faint); }
-.stats { display: flex; gap: 34px; margin-top: 18px; }
-.stat b { display: block; font-size: 24px; font-weight: 600; letter-spacing: -.03em; line-height: 1; }
-.stat > span { font-size: 12.5px; color: var(--muted); }
-.roll { display: inline-flex; height: 1em; overflow: hidden; line-height: 1; }
-.roll i { display: flex; flex-direction: column; font-style: normal; transition: transform 1s var(--ease); }
-.roll i s { height: 1em; text-decoration: none; }
-.menu { position: absolute; right: 24px; top: 56px; z-index: 30; width: 232px; background: var(--surface); border-radius: 16px; padding: 6px; box-shadow: var(--shadow), 0 0 0 1px var(--line); transform-origin: 100% 0; transform: scale(.94) translateY(-6px); opacity: 0; pointer-events: none; transition: transform .22s var(--ease), opacity .15s; }
-.menu.open { transform: none; opacity: 1; pointer-events: auto; }
-.menu a, .menu button { display: flex; align-items: center; gap: 11px; width: 100%; height: 40px; padding: 0 11px; border-radius: 10px; font-size: 14px; text-align: left; transition: background .12s; }
-.menu a:hover, .menu button:hover { background: var(--sunk); }
-.menu .ico { color: var(--muted); }
-.menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
-.menu .theme { display: flex; gap: 3px; padding: 3px; margin: 4px; background: var(--sunk); border-radius: 10px; }
-.menu .theme button { justify-content: center; height: 32px; border-radius: 8px; font-size: 13px; color: var(--muted); }
-.menu .theme button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
-
-/* ---------- obra ---------- */
-.work { display: grid; grid-template-columns: minmax(220px, 320px) 1fr; gap: 64px; padding-top: 28px; align-items: start; }
-.tilt { perspective: 900px; }
-.tilt .cover { transition: transform .2s ease-out, box-shadow .2s; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); will-change: transform; border-radius: 7px; }
-.tilt:hover .cover { box-shadow: var(--cover-shadow), 0 40px 60px -30px rgba(0,0,0,.45); }
-.work .acts { display: flex; gap: 10px; flex-wrap: wrap; margin: 28px 0 0; align-items: center; }
-.toggle { height: 40px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 500; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); transition: color .2s, background .2s, box-shadow .2s, transform .15s var(--ease); }
+.toggle { height: 42px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 500; color: var(--muted); box-shadow: inset 0 0 0 1px var(--dash); transition: color .2s, background .2s, box-shadow .2s, transform .15s var(--ease); }
 .toggle:active { transform: scale(.96); }
 .toggle .box { width: 18px; height: 18px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--faint); display: grid; place-items: center; transition: background .2s, box-shadow .2s; }
 .toggle .box .ico { width: 12px; height: 12px; stroke-width: 2.6; color: var(--on-accent); stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset .3s .05s; }
 .toggle.on { color: var(--ink); background: var(--accent-soft); box-shadow: inset 0 0 0 1px transparent; }
 .toggle.on .box { background: var(--accent); box-shadow: none; }
 .toggle.on .box .ico { stroke-dashoffset: 0; }
-.fr { margin-top: 40px; }
-.fr-sum { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px 0; border-top: 1px solid var(--line); }
-.fr-sum p { margin: 0; font-size: 14.5px; flex: 1; }
-.fr-sum .chev { color: var(--faint); transition: transform .3s var(--ease); }
+
+/* ---------- dock: navegação e busca no mesmo objeto ---------- */
+.dock { position: absolute; z-index: 20; left: 50%; bottom: 22px; transform: translateX(-50%); height: 58px; padding: 0 7px; border-radius: 999px; background: var(--dock); color: var(--dock-ink); display: flex; align-items: center; box-shadow: 0 0 0 1px var(--dock-line), 0 18px 40px -12px rgba(0,0,0,.45); transition: opacity .25s, transform .35s var(--ease); }
+.dock.hidden { opacity: 0; transform: translate(-50%, 90px); pointer-events: none; }
+.dock .items { display: flex; align-items: center; gap: 2px; overflow: hidden; max-width: 420px; transition: max-width .38s var(--ease), opacity .2s; }
+.dock .d { height: 46px; min-width: 46px; padding: 0 12px; border-radius: 999px; display: flex; align-items: center; justify-content: center; color: var(--dock-muted); transition: color .18s, background .18s, transform .18s var(--ease); transform-origin: 50% 100%; }
+.dock .d .ico { width: 21px; height: 21px; }
+.dock .d span { font-size: 13.5px; font-weight: 550; max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; transition: max-width .32s var(--ease), opacity .2s, margin .32s var(--ease); }
+.dock .d.on { color: #fff; background: var(--accent); }
+.app[data-theme="dark"] .dock .d.on { color: var(--on-accent); }
+.dock .d.on span { max-width: 90px; opacity: 1; margin-left: 8px; }
+.dock .field { display: flex; align-items: center; gap: 10px; max-width: 0; opacity: 0; overflow: hidden; transition: max-width .42s var(--ease), opacity .2s, padding .3s; }
+.dock .field input { width: 340px; background: none; border: 0; outline: 0; font-size: 16px; color: var(--dock-ink); }
+.dock .field input::placeholder { color: var(--dock-muted); }
+.dock .field .x { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--dock-on); color: var(--dock-ink); flex: none; }
+.dock.search .items { max-width: 0; opacity: 0; }
+.dock.search .field { max-width: 520px; opacity: 1; padding: 0 0 0 16px; }
+.dock.search .field > .ico { color: var(--dock-muted); }
+
+/* ---------- início: atividade de pessoas ---------- */
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 26px 0 22px; flex-wrap: wrap; }
+.now { display: flex; gap: 30px; overflow-x: auto; padding: 6px 2px 26px; scrollbar-width: none; }
+.now::-webkit-scrollbar { display: none; }
+.duo { flex: none; display: flex; align-items: center; gap: 14px; }
+.duo .who { position: relative; }
+.duo .who .av { --s: 50px; --ring: transparent; }
+.duo .who .cover { position: absolute; right: -10px; bottom: -6px; width: 26px; border-radius: 3px; box-shadow: 0 0 0 2px var(--bg), var(--cover-shadow); }
+.duo p { margin: 0 0 0 6px; font-size: 14px; font-weight: 600; line-height: 1.3; }
+.duo p span { display: block; font-weight: 400; color: var(--muted); max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wall { columns: 4; column-gap: 28px; }
+.post { break-inside: avoid; margin: 0 0 40px; }
+.post .by { display: flex; align-items: center; gap: 9px; margin-bottom: 11px; font-size: 14px; min-width: 0; }
+.post .by .av { --s: 30px; --ring: transparent; }
+.post .by span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.post .by time { margin-left: auto; font-family: 'Geist Mono', monospace; font-size: 11px; color: var(--faint); flex: none; }
+.post .t { display: block; margin-top: 11px; font-size: 14px; font-weight: 600; line-height: 1.3; }
+.post .t span { display: block; font-weight: 400; color: var(--muted); font-size: 13px; }
+.post .also { display: flex; align-items: center; gap: 7px; margin-top: 9px; font-size: 12.5px; color: var(--muted); }
+.post .also .av { --s: 20px; --ring: var(--bg); }
+
+/* ---------- grade de acervo ---------- */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 34px 24px; align-items: end; }
+.grid.dense { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 20px 14px; }
+.grid.start { align-items: start; }
+.it { min-width: 0; }
+.it .wrap { position: relative; }
+.it .meta { margin-top: 11px; font-size: 13.5px; line-height: 1.3; min-height: 36px; }
+.it .meta b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.it .meta span { color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.grid.dense .meta { display: none; }
+.view-enter .it { animation: pop .36s var(--ease) both; animation-delay: calc(var(--i) * 18ms); }
+@keyframes pop { from { opacity: 0; transform: translateY(8px); } }
+/* ação rápida sobre a capa */
+.quick { position: absolute; right: 7px; bottom: 7px; height: 30px; padding: 0 10px 0 7px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px; background: rgba(8,12,20,.74); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #fff; font-size: 12px; transition: transform .15s var(--ease); }
+.quick:active { transform: scale(.92); }
+.quick .ico { width: 14px; height: 14px; stroke-width: 2.2; }
+.quick.none { padding: 0 8px; }
+.grid.dense .quick b { display: none; } .grid.dense .quick { padding: 0 8px; }
+.own { position: absolute; right: 7px; top: 7px; height: 20px; padding: 0 7px; border-radius: 999px; background: rgba(8,12,20,.74); color: #fff; font-family: 'Geist Mono', monospace; font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; display: inline-flex; align-items: center; }
+/* informação social sob um resultado */
+.soc { margin-top: 9px; display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.25; min-width: 0; }
+.soc .avs { --s: 22px; } .soc .av { --s: 22px; --ring: var(--bg); }
+.soc span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soc.minor { color: var(--muted); font-size: 12.5px; margin-top: 5px; gap: 6px; }
+.soc.minor .mark { width: 15px; height: 15px; } .soc.minor .mark .ico { width: 9px; height: 9px; }
+
+/* ---------- perfil ---------- */
+.prof { display: flex; gap: 28px; align-items: center; padding: 30px 0 34px; }
+.prof .av { --s: 104px; --ring: transparent; }
+.prof .handle { font-family: 'Geist Mono', monospace; font-size: 12px; color: var(--faint); display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.prof .handle .ico { width: 12px; height: 12px; }
+.stats { display: flex; gap: 22px; margin-top: 16px; font-size: 14px; color: var(--muted); }
+.stats b { color: var(--ink); }
+.roll { display: inline-flex; height: 1.3em; overflow: hidden; line-height: 1.3; vertical-align: bottom; }
+.roll i { display: flex; flex-direction: column; font-style: normal; transition: transform .9s var(--ease); }
+.roll i s { height: 1.3em; text-decoration: none; }
+.common { display: flex; gap: 22px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; align-items: flex-end; }
+.common .it { flex: none; width: 124px; }
+.common .it .meta { min-height: 0; }
+.sec { display: flex; align-items: center; gap: 12px; margin: 36px 0 18px; }
+.sec .avs { --s: 26px; } .sec .av { --s: 26px; }
+.menu { position: absolute; right: 24px; top: 56px; z-index: 30; width: 236px; background: var(--surface); border-radius: 16px; padding: 6px; box-shadow: var(--shadow), 0 0 0 1px var(--line); transform-origin: 100% 0; transform: scale(.94) translateY(-6px); opacity: 0; pointer-events: none; transition: transform .22s var(--ease), opacity .15s; }
+.menu.open { transform: none; opacity: 1; pointer-events: auto; }
+.menu a, .menu button { display: flex; align-items: center; gap: 11px; width: 100%; height: 42px; padding: 0 11px; border-radius: 10px; font-size: 14px; }
+.menu a:hover, .menu button:hover { background: var(--sunk); }
+.menu .ico { color: var(--muted); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+.menu .theme { display: flex; gap: 3px; padding: 3px; margin: 4px; background: var(--sunk); border-radius: 10px; }
+.menu .theme button { justify-content: center; height: 34px; border-radius: 8px; font-size: 13px; color: var(--muted); }
+.menu .theme button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+
+/* ---------- obra ---------- */
+.work { display: grid; grid-template-columns: minmax(200px, 300px) 1fr; gap: 60px; padding-top: 22px; align-items: start; }
+.tilt { perspective: 900px; }
+.tilt .cover { transition: transform .2s ease-out; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); border-radius: 6px; }
+.work .acts { display: flex; gap: 10px; flex-wrap: wrap; margin: 26px 0 0; align-items: center; }
+.panel { margin-top: 34px; background: var(--surface); border-radius: 24px; padding: 22px 22px 12px; box-shadow: 0 0 0 1px var(--line); }
+.panel.ghost { background: none; box-shadow: none; border: 1.5px dashed var(--dash); padding-bottom: 22px; }
+.panel .ph { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.panel .ph .avs { --s: 34px; } .panel .ph .av { --s: 34px; --ring: var(--surface); }
+.row { display: flex; align-items: center; gap: 13px; padding: 12px 0; border-top: 1px solid var(--line); }
+.row .av { --s: 40px; --ring: transparent; }
+.row p { margin: 0; flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; line-height: 1.3; }
+.row p span { display: flex; align-items: center; gap: 6px; font-weight: 400; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.row p span .mark { width: 15px; height: 15px; } .row p span .mark .ico { width: 9px; height: 9px; }
+.others { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 14px 0 10px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--muted); }
+.others > span { display: inline-flex; align-items: center; gap: 7px; } .others .av { --s: 22px; --ring: transparent; } .others b { color: var(--ink); font-weight: 550; }
+.exp-sum { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px 2px; margin-top: 14px; color: var(--muted); font-size: 14px; }
+.exp-sum .chev { margin-left: auto; transition: transform .3s var(--ease); }
 .exp.open .chev { transform: rotate(180deg); }
-.exp .body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .36s var(--ease); }
+.exp .body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .34s var(--ease); }
 .exp.open .body { grid-template-rows: 1fr; }
 .exp .body > div { overflow: hidden; }
-.row { display: flex; align-items: center; gap: 13px; padding: 10px 0; }
-.row .av { --s: 38px; }
-.row p { margin: 0; flex: 1; min-width: 0; font-size: 14.5px; font-weight: 550; line-height: 1.3; }
-.row p span { display: block; font-weight: 400; color: var(--muted); font-size: 13px; }
-.dl { display: grid; grid-template-columns: 110px 1fr; gap: 9px 12px; font-size: 13.5px; padding: 4px 0 18px; }
+.dl { display: grid; grid-template-columns: 110px 1fr; gap: 9px 12px; font-size: 13.5px; padding: 4px 2px 18px; margin: 0; }
 .dl dt { color: var(--muted); } .dl dd { margin: 0; }
+.fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .32s var(--ease), opacity .25s; }
+.fold.open { grid-template-rows: 1fr; opacity: 1; }
+.fold > div { overflow: hidden; padding: 0 2px; margin: 0 -2px; }
 
 /* ---------- folha (mobile) / diálogo (desktop) ---------- */
-.veil { position: absolute; inset: 0; z-index: 40; background: rgba(4,8,16,.45); opacity: 0; pointer-events: none; transition: opacity .25s; }
+.veil { position: absolute; inset: 0; z-index: 40; background: rgba(4,8,16,.5); opacity: 0; pointer-events: none; transition: opacity .25s; }
 .veil.open { opacity: 1; pointer-events: auto; }
-.sheet { position: absolute; z-index: 41; left: 50%; top: 50%; width: min(440px, calc(100% - 32px)); background: var(--surface); border-radius: 24px; padding: 22px; box-shadow: var(--shadow); transform: translate(-50%, -46%) scale(.96); opacity: 0; pointer-events: none; transition: transform .32s var(--ease), opacity .2s; }
+.sheet { position: absolute; z-index: 41; left: 50%; top: 50%; width: min(440px, calc(100% - 32px)); background: var(--surface); border-radius: 24px; padding: 22px; box-shadow: var(--shadow); transform: translate(-50%, -46%) scale(.96); opacity: 0; pointer-events: none; transition: transform .3s var(--ease), opacity .2s; }
 .sheet.open { transform: translate(-50%, -50%); opacity: 1; pointer-events: auto; }
 .sheet .grab { display: none; }
-.sheet textarea { width: 100%; min-height: 96px; resize: none; border: 0; outline: 0; background: var(--sunk); border-radius: 14px; padding: 13px 14px; margin: 16px 0 14px; font-size: 15px; transition: box-shadow .15s; }
+.sheet textarea { width: 100%; min-height: 96px; resize: none; border: 0; outline: 0; background: var(--sunk); border-radius: 14px; padding: 13px 14px; margin: 16px 0 14px; font-size: 16px; }
 .sheet textarea:focus, .input:focus { box-shadow: 0 0 0 2px var(--accent); }
-.ctx { display: flex; align-items: center; gap: 12px; }
-.ctx .cover { width: 38px; flex: none; }
-.ctx p { margin: 0; font-size: 14px; font-weight: 550; line-height: 1.3; } .ctx p span { display: block; font-weight: 400; color: var(--muted); font-size: 13px; }
+.ctx { display: flex; align-items: center; gap: 13px; }
+.ctx .cover { width: 42px; flex: none; }
+.ctx p { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; min-width: 0; } .ctx p span { display: block; font-weight: 400; color: var(--muted); font-size: 13.5px; }
+.sheet .links { display: flex; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.sheet .links > * { flex: 1; }
 
 /* ---------- confirmação compacta ---------- */
-.toast { position: absolute; z-index: 50; left: 50%; bottom: 96px; transform: translate(-50%, 16px) scale(.9); height: 40px; padding: 0 16px 0 10px; border-radius: 999px; background: var(--dock); color: var(--dock-ink); display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 500; opacity: 0; pointer-events: none; transition: transform .35s var(--ease), opacity .2s; box-shadow: 0 0 0 1px var(--dock-line), 0 12px 30px -10px rgba(0,0,0,.5); white-space: nowrap; }
+.toast { position: absolute; z-index: 50; left: 50%; bottom: 96px; transform: translate(-50%, 14px) scale(.94); height: 42px; padding: 0 16px 0 10px; border-radius: 999px; background: var(--dock); color: var(--dock-ink); display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 500; opacity: 0; pointer-events: none; transition: transform .3s var(--ease), opacity .2s; box-shadow: 0 0 0 1px var(--dock-line), 0 12px 30px -10px rgba(0,0,0,.5); white-space: nowrap; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast i { width: 22px; height: 22px; border-radius: 50%; background: #22C55E; display: grid; place-items: center; }
 .toast i .ico { width: 13px; height: 13px; stroke-width: 2.8; color: #052e12; stroke-dasharray: 20; stroke-dashoffset: 20; }
-.toast.show i .ico { transition: stroke-dashoffset .35s .12s; stroke-dashoffset: 0; }
+.toast.show i .ico { transition: stroke-dashoffset .3s .1s; stroke-dashoffset: 0; }
 
 /* ---------- busca ---------- */
 .people { display: flex; gap: 22px; overflow-x: auto; padding: 4px 2px 30px; scrollbar-width: none; }
-.person { flex: none; text-align: center; font-size: 12.5px; width: 76px; }
-.person .av { --s: 60px; --ring: transparent; margin-bottom: 8px; transition: transform .2s var(--ease); }
-.person:hover .av { transform: translateY(-3px); }
-.person > span:not(.av) { display: block; color: var(--muted); font-size: 11.5px; }
+.person { flex: none; text-align: center; font-size: 13px; width: 78px; font-weight: 600; }
+.person .av { --s: 60px; --ring: transparent; margin-bottom: 8px; }
+.person > span:not(.av):not(.ghost) { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.person .ghost { width: 60px; height: 60px; border-radius: 50%; border: 1.5px dashed var(--dash); display: inline-grid; place-items: center; color: var(--faint); margin-bottom: 8px; }
 .outside { margin-top: 44px; padding: 18px 0; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
 .outside span { flex: 1; min-width: 200px; }
 
 /* ---------- importação ---------- */
 .ways { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
-.way { text-align: left; padding: 18px; border-radius: 20px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 22px; transition: transform .2s var(--ease), box-shadow .2s, background .2s; }
-.way:hover { transform: translateY(-2px); }
+.way { padding: 18px; border-radius: 20px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 22px; transition: box-shadow .2s; }
 .way.on { box-shadow: 0 0 0 2px var(--accent); }
 .way .ib { width: 40px; height: 40px; border-radius: 12px; background: var(--sunk); display: grid; place-items: center; transition: background .2s, color .2s; }
 .way.on .ib { background: var(--accent); color: var(--on-accent); }
-.way b { font-weight: 550; font-size: 15px; display: block; }
-.way span { color: var(--muted); font-size: 13px; }
-.drop { border-radius: 24px; padding: 54px 24px; text-align: center; background: var(--surface); background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 14px 14px; box-shadow: inset 0 0 0 1.5px var(--line); transition: box-shadow .2s, transform .2s var(--ease); cursor: pointer; }
-.drop:hover, .drop.over { box-shadow: inset 0 0 0 2px var(--accent); }
+.way b { font-size: 15px; display: block; }
+.way span span { color: var(--muted); font-size: 13px; }
+.drop { border-radius: 24px; padding: 54px 24px; text-align: center; background: var(--surface); background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 14px 14px; box-shadow: inset 0 0 0 1.5px var(--dash); transition: box-shadow .2s; cursor: pointer; display: block; width: 100%; }
+.drop:hover { box-shadow: inset 0 0 0 2px var(--accent); }
 .drop .stack { position: relative; width: 56px; height: 64px; margin: 0 auto 18px; }
-.drop .stack s { position: absolute; inset: 0; border-radius: 9px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 4px 10px -4px rgba(0,0,0,.18); transition: transform .35s var(--ease); display: grid; place-items: center; text-decoration: none; color: var(--accent); }
+.drop .stack s { position: absolute; inset: 0; border-radius: 9px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 4px 10px -4px rgba(0,0,0,.18); transition: transform .3s var(--ease); display: grid; place-items: center; text-decoration: none; color: var(--accent); }
 .drop:hover .stack s:nth-child(1) { transform: rotate(-12deg) translate(-12px, 2px); }
 .drop:hover .stack s:nth-child(2) { transform: rotate(10deg) translate(12px, 2px); }
-.drop:hover .stack s:nth-child(3) { transform: translateY(-5px); }
-.pick { position: relative; }
-.pick .ck { position: absolute; top: 8px; left: 8px; z-index: 2; width: 24px; height: 24px; border-radius: 50%; background: rgba(8,12,20,.55); backdrop-filter: blur(6px); display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.8); transition: background .2s, transform .2s var(--ease); }
-.pick .ck .ico { width: 13px; height: 13px; stroke-width: 2.8; color: #fff; opacity: 0; transition: opacity .15s; }
-.pick.on .ck { background: var(--accent); box-shadow: none; transform: scale(1.06); }
+.pick { position: relative; display: block; width: 100%; }
+.pick .ck { position: absolute; top: 8px; left: 8px; z-index: 2; width: 26px; height: 26px; border-radius: 50%; background: rgba(8,12,20,.6); display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.85); transition: background .2s; }
+.pick .ck .ico { width: 14px; height: 14px; stroke-width: 2.8; color: #fff; opacity: 0; transition: opacity .15s; }
+.pick.on .ck { background: var(--accent); box-shadow: none; }
 .pick.on .ck .ico { opacity: 1; }
-.pick:not(.on) .cover { opacity: .45; }
+.pick:not(.on) .cover { opacity: .4; }
 .bar { position: sticky; bottom: 96px; z-index: 6; margin: 34px auto 0; width: fit-content; display: flex; align-items: center; gap: 14px; padding: 7px 7px 7px 20px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow), 0 0 0 1px var(--line); font-size: 14px; }
 
 /* ---------- conversas ---------- */
-.chat { display: grid; grid-template-columns: 320px 1fr; gap: 0; height: calc(100cqh - 60px); max-width: 1120px; margin: 0 auto; padding: 0 32px; }
+.chat { display: grid; grid-template-columns: 320px 1fr; height: calc(100cqh - 60px); max-width: 1120px; margin: 0 auto; padding: 0 32px; }
 .chat .list { padding: 18px 18px 120px 0; border-right: 1px solid var(--line); overflow-y: auto; }
-.conv { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; transition: background .15s; }
+.conv { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; }
 .conv:hover, .conv.on { background: var(--sunk); }
 .conv .cover { width: 34px; flex: none; }
-.conv p { margin: 0; flex: 1; min-width: 0; font-size: 14px; font-weight: 550; line-height: 1.3; }
+.conv p { margin: 0; flex: 1; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.3; }
 .conv p span { display: block; font-weight: 400; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .conv .un { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .thread { display: flex; flex-direction: column; min-width: 0; padding-left: 28px; height: 100%; }
-.thread .ctx { padding: 18px 0; border-bottom: 1px solid var(--line); }
+.thread .ctx { padding: 16px 0; border-bottom: 1px solid var(--line); }
 .msgs { flex: 1; overflow-y: auto; padding: 22px 0; display: flex; flex-direction: column; gap: 4px; }
-.msg { max-width: min(78%, 460px); padding: 10px 14px; border-radius: 18px; font-size: 14.5px; background: var(--sunk); align-self: flex-start; animation: msg .3s var(--ease) both; }
+.msg { max-width: min(78%, 460px); padding: 10px 14px; border-radius: 18px; font-size: 15px; background: var(--sunk); align-self: flex-start; }
+.msg.new { animation: msg .28s var(--ease) both; }
 .msg.me { align-self: flex-end; background: var(--accent); color: var(--on-accent); }
 .msg + .msg.me, .msg.me + .msg:not(.me) { margin-top: 10px; }
-@keyframes msg { from { opacity: 0; transform: translateY(8px) scale(.96); } }
-.stamp { align-self: flex-end; font-family: 'Geist Mono', monospace; font-size: 10.5px; color: var(--faint); display: flex; align-items: center; gap: 5px; margin-top: 4px; }
+@keyframes msg { from { opacity: 0; transform: translateY(8px); } }
+.stamp { align-self: flex-end; font-family: 'Geist Mono', monospace; font-size: 11px; color: var(--faint); display: flex; align-items: center; gap: 5px; margin-top: 4px; }
 .stamp .ico { width: 12px; height: 12px; }
 .day { align-self: center; margin: 8px 0 14px; }
-.composer { display: flex; align-items: center; gap: 8px; margin-bottom: 96px; padding: 6px 6px 6px 18px; border-radius: 999px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); transition: box-shadow .15s; }
+.composer { display: flex; align-items: center; gap: 8px; margin-bottom: 100px; padding: 6px 6px 6px 18px; border-radius: 999px; background: var(--surface); box-shadow: 0 0 0 1px var(--dash); }
 .composer:focus-within { box-shadow: 0 0 0 2px var(--accent); }
-.composer input { flex: 1; border: 0; outline: 0; background: none; height: 40px; min-width: 0; }
-.send { width: 40px; height: 40px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; transition: transform .2s var(--ease), background .2s; }
-.send:active { transform: scale(.88); }
-.send.go { animation: go .5s var(--ease); background: var(--accent); color: var(--on-accent); }
-@keyframes go { 40% { transform: translateY(-7px) scale(.9); } }
+.composer input { flex: 1; border: 0; outline: 0; background: none; height: 42px; min-width: 0; font-size: 16px; }
+.send { width: 42px; height: 42px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; transition: transform .2s var(--ease); }
+.send:active { transform: scale(.9); }
 
 /* ---------- login ---------- */
 .login { display: grid; grid-template-columns: 1.1fr 1fr; height: 100cqh; }
 .mosaic { position: relative; overflow: hidden; background: var(--sunk); }
-.mosaic .cols { position: absolute; inset: -12% -6%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; transform: rotate(-7deg); }
-.mosaic .col { display: flex; flex-direction: column; gap: 20px; animation: drift 46s linear infinite alternate; }
-.mosaic .col:nth-child(even) { animation-direction: alternate-reverse; margin-top: -90px; }
-@keyframes drift { to { transform: translateY(-140px); } }
+.mosaic .cols { position: absolute; inset: -12% -6%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; transform: rotate(-7deg); align-items: start; }
+.mosaic .col { display: flex; flex-direction: column; gap: 20px; }
+.mosaic .col:nth-child(even) { margin-top: -90px; }
 .mosaic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 60%, var(--bg)); }
 .form { display: flex; flex-direction: column; justify-content: center; padding: 40px clamp(28px, 7cqw, 96px); max-width: 520px; }
 .form .h1 { margin: 30px 0 10px; }
 .field { display: block; margin-top: 14px; }
-.field span { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
-.input { width: 100%; height: 46px; border: 0; outline: 0; border-radius: 13px; background: var(--sunk); padding: 0 14px; font-size: 15px; transition: box-shadow .15s; }
-.fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .34s var(--ease), opacity .25s; }
-.fold.open { grid-template-rows: 1fr; opacity: 1; }
-.fold > div { overflow: hidden; padding: 0 2px; margin: 0 -2px; }
+.field span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.input { width: 100%; height: 48px; border: 0; outline: 0; border-radius: 13px; background: var(--sunk); padding: 0 14px; font-size: 16px; }
 
-/* ---------- mobile (pela largura do produto, não da janela) ---------- */
+/* ---------- conta nova ---------- */
+.fresh-hero { padding: 7cqh 0 0; max-width: 620px; }
+.fresh-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; margin: 34px 0 28px; -webkit-mask-image: linear-gradient(90deg, #000 45%, transparent); mask-image: linear-gradient(90deg, #000 45%, transparent); }
+.fresh-acts { display: flex; gap: 10px; flex-wrap: wrap; }
+.ghost-av { width: 44px; height: 44px; border-radius: 50%; border: 1.5px dashed var(--dash); margin-left: -8px; background: var(--bg); flex: none; }
+.ghost-av:first-child { margin-left: 0; }
+
+/* ---------- mobile (pela largura do produto) ---------- */
 @container app (max-width: 720px) {
-  .page { padding: 0 18px 130px; }
+  .page { padding: 0 18px 140px; }
   .top { padding: 0 18px; height: 54px; }
-  .wall { grid-template-columns: repeat(3, 1fr); gap: 26px 14px; }
-  .tile .cap { padding-left: 14px; font-size: 12px; margin-top: 14px; }
-  .tile.big .title { font-size: 16px; }
-  .sys { grid-template-columns: 1fr !important; }
-  .tile .cap time { display: none; }
-  .grid { grid-template-columns: repeat(3, 1fr); gap: 22px 14px; }
-  .grid.dense { grid-template-columns: repeat(4, 1fr); gap: 12px 10px; }
+  .wall { columns: 2; column-gap: 16px; }
+  .post { margin-bottom: 32px; }
+  .post .by { font-size: 13.5px; gap: 8px; } .post .by .av { --s: 26px; } .post .by time { display: none; }
+  .grid { grid-template-columns: repeat(3, 1fr); gap: 26px 14px; }
+  .grid.dense { grid-template-columns: repeat(4, 1fr); gap: 14px 10px; }
+  .grid.start { grid-template-columns: repeat(2, 1fr); gap: 30px 16px; }
+  .grid.start.slots { grid-template-columns: repeat(3, 1fr); }
+  .quick b { display: none; } .quick { padding: 0 8px; }
   .head { padding: 16px 0 18px; }
-  .prof { gap: 18px; padding: 18px 0 22px; align-items: flex-start; }
+  .prof { gap: 18px; padding: 16px 0 24px; align-items: flex-start; }
   .prof .av { --s: 72px; }
-  .stats { gap: 22px; } .stat b { font-size: 20px; }
-  .work { grid-template-columns: 1fr; gap: 26px; padding-top: 10px; }
-  .work .tilt { width: 58%; margin: 0 auto; }
-  .work .info { text-align: center; }
+  .work { grid-template-columns: 1fr; gap: 24px; padding-top: 8px; }
+  .work .tilt { width: 52%; margin: 0 auto; }
+  .work .info > .label, .work .info > .h1 { text-align: center; display: block; }
   .work .acts { justify-content: center; }
+  .panel { padding: 18px 16px 8px; border-radius: 20px; margin-top: 28px; }
   .ways { grid-template-columns: repeat(2, 1fr); }
   .drop { padding: 38px 18px; }
-  .dock { bottom: 16px; }
-  .dock .d[data-tip]::after { display: none; }
-  .dock .field input { width: calc(100cqw - 150px); }
-  .dock .field kbd { display: none; }
-  .toast { bottom: 88px; }
+  /* dock no celular: quatro destinos sempre com nome */
+  .dock { bottom: 14px; height: 64px; width: calc(100% - 28px); max-width: 420px; padding: 0 6px; border-radius: 24px; }
+  .dock .items { flex: 1; max-width: none; gap: 0; }
+  .dock .d { flex: 1; flex-direction: column; gap: 3px; height: 52px; padding: 0; border-radius: 18px; transform: none !important; }
+  .dock .d span, .dock .d.on span { max-width: none; opacity: 1; margin: 0; font-size: 11px; font-weight: 500; }
+  .dock .d.on, .app[data-theme="dark"] .dock .d.on { background: var(--dock-on); color: var(--dock-ink); }
+  .dock .d.on .ico { color: #8FB2FF; }
+  .dock.search .items { flex: 0; }
+  .dock.search .field { flex: 1; max-width: none; padding: 0 4px 0 14px; }
+  .dock .field input { width: 100%; flex: 1; min-width: 0; }
+  .toast { bottom: 92px; }
   .sheet { top: auto; bottom: 0; width: 100%; border-radius: 26px 26px 0 0; padding: 12px 18px 26px; transform: translate(-50%, 100%); opacity: 1; }
   .sheet.open { transform: translate(-50%, 0); }
-  .sheet .grab { display: block; width: 38px; height: 4px; border-radius: 4px; background: var(--line); margin: 0 auto 16px; }
+  .sheet .grab { display: block; width: 38px; height: 4px; border-radius: 4px; background: var(--dash); margin: 0 auto 16px; }
   .menu { right: 12px; top: 50px; }
   .chat { grid-template-columns: 1fr; padding: 0 18px; }
   .chat .list { display: none; }
   .chat[data-pane="list"] .list { display: block; border: 0; padding-right: 0; }
   .chat[data-pane="list"] .thread { display: none; }
   .thread { padding-left: 0; }
-  .login { grid-template-columns: 1fr; grid-template-rows: 34cqh 1fr; }
+  .login { grid-template-columns: 1fr; grid-template-rows: 32cqh 1fr; }
   .mosaic::after { background: linear-gradient(180deg, transparent 50%, var(--bg)); }
-  .mosaic .cols { grid-template-columns: repeat(4, 1fr); gap: 12px; inset: -30% -10%; }
-  .mosaic .col { gap: 12px; }
+  .mosaic .cols { gap: 12px; inset: -30% -10%; } .mosaic .col { gap: 12px; }
   .form { justify-content: flex-start; padding: 8px 22px 30px; }
   .form .h1 { margin-top: 14px; }
-  .bar { bottom: 88px; }
+  .bar { bottom: 92px; }
+  .fresh-row { grid-template-columns: repeat(4, 1fr); gap: 12px; } .fresh-row > :nth-child(n+5) { display: none; }
+  .sys { grid-template-columns: 1fr !important; }
 }
 </style>
 </head>
 <body>
 
 <div class="pbar">
-  <b>Estante · proposta visual</b>
+  <b>Estante · proposta 2</b>
   <nav class="screens" id="screens"></nav>
+  <div class="tog" id="stateTog"><button data-v="full" class="on">Com dados</button><button data-v="fresh">Conta nova</button></div>
   <div class="tog view" id="viewTog"><button data-v="desktop" class="on">Desktop</button><button data-v="mobile">Mobile</button></div>
   <div class="tog" id="themeTog"><button data-v="light" class="on">Claro</button><button data-v="dark">Escuro</button></div>
 </div>
@@ -390,16 +447,15 @@ a.cover:hover, .tile:hover .cover { transform: translateY(-4px); }
       <div class="scroll" id="scroll"></div>
       <nav class="dock" id="dock" aria-label="Navegação">
         <div class="items">
-          <a class="d" href="#/inicio" data-r="inicio" data-tip="Início" aria-label="Início"></a>
-          <button class="d" data-r="buscar" data-tip="Buscar  ⌘K" aria-label="Buscar"></button>
-          <a class="d" href="#/biblioteca" data-r="biblioteca" data-tip="Biblioteca" aria-label="Biblioteca"></a>
-          <a class="d" href="#/perfil" data-r="perfil" data-tip="Perfil" aria-label="Perfil"></a>
+          <a class="d" href="#/inicio" data-r="inicio"><span>Início</span></a>
+          <button class="d" data-r="buscar"><span>Buscar</span></button>
+          <a class="d" href="#/biblioteca" data-r="biblioteca"><span>Biblioteca</span></a>
+          <a class="d" href="#/perfil" data-r="perfil"><span>Perfil</span></a>
         </div>
         <div class="field">
           <svg class="ico"></svg>
-          <input id="q" placeholder="Título, autor, ISBN ou pessoa" autocomplete="off" />
-          <kbd>esc</kbd>
-          <button class="d" id="qclose" aria-label="Fechar busca"></button>
+          <input id="q" placeholder="Título, autor ou pessoa" autocomplete="off" enterkeyhint="search" />
+          <button class="x" id="qclose" aria-label="Fechar busca"></button>
         </div>
       </nav>
       <div class="menu" id="menu"></div>
@@ -421,180 +477,235 @@ const B = [
   ['Quarto de despejo','Carolina Maria de Jesus',1960,295782],['Pachinko','Min Jin Lee',2017,8044605],['Solaris','Stanisław Lem',1961,12313764],
   ['Memórias póstumas de Brás Cubas','Machado de Assis',1881,123152],['Cem anos de solidão','Gabriel García Márquez',1967,null],
   ['Grande sertão: veredas','João Guimarães Rosa',1956,null],['A vegetariana','Han Kang',2007,null],
-].map(([t, a, y, c], id) => ({ id, t, a, y, c, h: (id * 47 + 205) % 360 }));
+].map(([t, a, y, c], id) => ({ id, t, a, y, c }));
 const P = {
   eu: { n: 'Marina Teste', u: 'marina', h: 222, bio: 'Leio no metrô. Ficção brasileira, ficção científica e o que os amigos mandarem.' },
-  ana: { n: 'Ana Lima', u: 'ana', h: 12, bio: 'Leio de tudo.' }, bruno: { n: 'Bruno Reis', u: 'bruno', h: 158, bio: 'Clássicos e sci-fi.' },
+  ana: { n: 'Ana Lima', u: 'ana', h: 12, bio: 'Leio de tudo. Me pergunte sobre qualquer um.' }, bruno: { n: 'Bruno Reis', u: 'bruno', h: 158, bio: 'Clássicos e sci-fi.' },
   carla: { n: 'Carla Dias', u: 'carla', h: 280, bio: '' }, davi: { n: 'Davi Luz', u: 'davi', h: 42, bio: 'Um livro por mês.' }, lia: { n: 'Lia Prado', u: 'lia', h: 330, bio: '' },
 };
-const VERB = { read: 'leu', reading: 'está lendo', want: 'quer ler', owned: 'tem' };
-const FEED = [['ana',0,'read','2 h',1],['bruno',13,'reading','5 h'],['davi',2,'read','ontem'],['lia',14,'want','ontem'],['ana',10,'reading','2 d',1],['carla',4,'read','2 d'],
-  ['bruno',17,'read','3 d'],['davi',8,'want','4 d'],['lia',1,'read','5 d'],['ana',16,'want','1 sem'],['bruno',7,'read','1 sem'],['carla',12,'reading','1 sem'],['davi',11,'read','2 sem'],['lia',15,'read','2 sem']];
-const FRIENDS_OF = id => FEED.filter(f => f[1] === id).map(f => ({ p: f[0], s: f[2] })).concat(id % 3 === 0 ? [{ p: 'carla', s: 'read' }] : []).filter((x, i, a) => a.findIndex(y => y.p === x.p) === i);
-const S = { theme: 'light', view: 'desktop', tab: 'reading', density: 'cozy', q: '', filter: 'all', way: 'csv', importing: false, mode: 'in', menu: false,
-  lib: { 13: { s: 'reading' }, 10: { s: 'reading', o: 1 }, 0: { s: 'read', o: 1 }, 2: { s: 'read' }, 5: { s: 'read', o: 1 }, 18: { s: 'read', o: 1 }, 9: { s: 'read' }, 6: { s: 'read' }, 1: { s: 'read', o: 1 }, 3: { s: 'read' }, 15: { s: 'read' },
-    4: { s: 'want' }, 14: { s: 'want' }, 16: { s: 'want' }, 17: { s: 'want' }, 19: { s: 'want', o: 1 }, 20: { o: 1 }, 7: { o: 1 } },
+const ST = { read: { v: 'leu', l: 'Já li', i: 'check' }, reading: { v: 'está lendo', l: 'Lendo', i: 'open' }, want: { v: 'quer ler', l: 'Quero ler', i: 'mark' } };
+const FEED_ALL = [['ana',0,'read','2 h'],['bruno',13,'reading','5 h'],['davi',2,'read','ontem'],['lia',14,'want','ontem'],['ana',10,'reading','2 d'],['carla',19,'read','2 d'],
+  ['bruno',17,'read','3 d'],['davi',8,'want','4 d'],['lia',1,'read','5 d'],['ana',16,'want','1 sem'],['bruno',7,'read','1 sem'],['carla',12,'reading','1 sem'],['davi',11,'read','2 sem'],['lia',15,'read','2 sem'],
+  ['carla',0,'read','3 sem'],['bruno',0,'reading','3 sem'],['lia',0,'want','1 mês'],['davi',13,'read','1 mês'],['lia',2,'read','1 mês'],['carla',10,'want','1 mês'],['ana',5,'read','2 meses'],['davi',5,'read','2 meses']];
+const S = { theme: 'light', view: 'desktop', fresh: false, tab: 'read', density: 'cozy', q: '', filter: 'all', way: 'csv', importing: false, mode: 'in', menu: false,
+  full: { 13: { s: 'reading' }, 10: { s: 'reading', o: 1 }, 0: { s: 'want' }, 2: { s: 'read' }, 5: { s: 'read', o: 1 }, 18: { s: 'read', o: 1 }, 9: { s: 'read' }, 6: { s: 'read' }, 1: { s: 'read', o: 1 }, 3: { s: 'read' }, 15: { s: 'read' }, 19: { s: 'read', o: 1 },
+    4: { s: 'want' }, 14: { s: 'want' }, 16: { s: 'want' }, 17: { s: 'want' }, 20: { o: 1 }, 7: { o: 1 } },
+  mine: {},
   chat: [['ana', 'Oi! Vi que você quer ler Torto arado.'], ['eu', 'Quero! Vale a pena? Você leu em março, né?'], ['ana', 'Vale muito. Começa devagar e depois não dá para largar.'], ['ana', 'Te empresto o meu se quiser.']],
 };
+const lib = () => S.fresh ? S.mine : S.full;
+const feed = () => S.fresh ? [] : FEED_ALL;
+const friendsOf = id => feed().filter(f => f[1] === id).map(f => ({ p: f[0], s: f[2] })).filter((x, i, a) => a.findIndex(y => y.p === x.p) === i);
+const friendKeys = () => S.fresh ? [] : Object.keys(P).filter(k => k !== 'eu');
 
 /* ============================ ícones (traço único, 1.7) ============================ */
 const I = {
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z', search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3',
   library: 'M5 4v16M10 4v16M15 5l4 15', user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0', chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.9A8 8 0 1 1 21 12z',
   plus: 'M12 5v14M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5', x: 'M6 6l12 12M18 6 6 18', back: 'M15 5l-7 7 7 7', down: 'M6 9l6 6 6-6', up: 'M12 19V5M6 11l6-6 6 6',
+  open: 'M12 7c-2-1.4-4.6-2-8-2v13c3.4 0 6 .6 8 2 2-1.4 4.6-2 8-2V5c-3.4 0-6 .6-8 2zM12 7v13', mark: 'M6 4h12v17l-6-4.5L6 21z', link: 'M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1',
   camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', barcode: 'M4 6v12M8 6v12M11 6v12M15 6v12M18 6v12M20.5 6v12', file: 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6',
   list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01', sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   moon: 'M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z', gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1.5-2-3.4-2.3.9-1.7-1L14.6 4h-4l-.4 2.5-1.7 1-2.3-.9-2 3.4L6 12l-1.8 1.5 2 3.4 2.3-.9 1.7 1 .4 2.5h4l.4-2.5 1.7-1 2.3.9 2-3.4z',
   users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8', out: 'M9 4H5v16h4M16 8l4 4-4 4M20 12H9',
   grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', dense: 'M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z',
-  share: 'M12 15V4M8 8l4-4 4 4M5 13v6h14v-6', lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3', upload: 'M12 16V5M7 10l5-5 5 5M5 19h14', ask: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.9A8 8 0 1 1 21 12zM9.8 9.6a2.3 2.3 0 1 1 3.2 2.1c-.6.3-1 .8-1 1.5M12 16h.01',
+  share: 'M12 15V4M8 8l4-4 4 4M5 13v6h14v-6', lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3', upload: 'M12 16V5M7 10l5-5 5 5M5 19h14',
 };
 const ico = (n, c = '') => `<svg class="ico ${c}" viewBox="0 0 24 24"><path d="${I[n]}"/></svg>`;
+const GLYPH = '<i class="glyph"><s></s><s></s><s></s></i>';
 
 /* ============================ peças ============================ */
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const initials = n => n.split(' ').map(w => w[0]).slice(0, 2).join('');
+const first = k => k === 'eu' ? 'Você' : P[k].n.split(' ')[0];
+const names = ks => ks.length === 1 ? first(ks[0]) : ks.length === 2 ? `${first(ks[0])} e ${first(ks[1])}` : `${first(ks[0])}, ${first(ks[1])} e mais ${ks.length - 2}`;
 const av = (k, s) => `<span class="av" style="--h:${P[k].h}${s ? `;--s:${s}px` : ''}" title="${esc(P[k].n)}">${initials(P[k].n)}</span>`;
 const avs = (ks, s = 24, max = 3) => `<span class="avs" style="--s:${s}px">${ks.slice(0, max).map(k => av(k, s)).join('')}${ks.length > max ? `<span class="av more" style="--s:${s}px">+${ks.length - max}</span>` : ''}</span>`;
-const img = b => b.c ? `<img src="https://covers.openlibrary.org/b/id/${b.c}-L.jpg" alt="" onerror="this.remove()">` : '';
-const cover = (b, tag = 'a') => `<${tag} class="cover" ${tag === 'a' ? `href="#/obra/${b.id}"` : ''} style="--h:${b.h}" aria-label="${esc(b.t)}"><span class="fb"><b>${esc(b.t)}</b><i>${esc(b.a)}</i></span>${img(b)}</${tag}>`;
+const mark = s => `<span class="mark ${s}">${ico(ST[s].i)}</span>`;
+const cover = (b, tag = 'a') => `<${tag} class="cover nc${b.id % 4} ${b.c ? '' : 'none'}" ${tag === 'a' ? `href="#/obra/${b.id}"` : ''} aria-label="${esc(b.t)}">${b.c ? `<img src="https://covers.openlibrary.org/b/id/${b.c}-L.jpg" alt="">` : ''}<span class="fb"><em>${esc(b.a)}</em><b>${esc(b.t)}</b>${GLYPH}</span></${tag}>`;
 const seg = (name, opts, cur, cls = '') => `<div class="seg ${cls}" data-seg="${name}"><span class="thumb"></span>${opts.map(([v, l, n]) => `<button data-v="${v}" class="${v === cur ? 'on' : ''}">${l}${n != null ? `<small class="num">${n}</small>` : ''}</button>`).join('')}</div>`;
-const first = k => P[k].n.split(' ')[0];
-const topbar = (extra = '') => `<header class="top"><a class="brand" href="#/inicio"><i><s></s><s></s><s></s></i>estante</a>${extra}
-  <a class="iconbtn" href="#/conversas" aria-label="Conversas">${ico('chat')}<span class="dot"></span></a>
+const topbar = () => `<header class="top"><a class="brand" href="#/inicio">${GLYPH}estante</a>
+  <a class="iconbtn" href="#/conversas" aria-label="Conversas">${ico('chat')}${S.fresh ? '' : '<span class="dot"></span>'}</a>
   <button class="iconbtn" data-act="menu" aria-label="Menu">${av('eu', 30)}</button></header>`;
-const countOf = s => Object.values(S.lib).filter(e => s === 'owned' ? e.o : e.s === s).length;
-const mine = s => Object.entries(S.lib).filter(([, e]) => s === 'owned' ? e.o : e.s === s).map(([id]) => B[id]);
-const gridOf = (books, extra = () => '', dense = S.density === 'dense') => books.length
-  ? `<div class="grid ${dense ? 'dense' : ''}">${books.map((b, i) => `<div class="it" style="--i:${i}">${cover(b)}<div class="meta"><b>${esc(b.t)}</b><span>${esc(b.a)}</span></div>${extra(b)}</div>`).join('')}</div>`
-  : `<div class="empty">Nada por aqui ainda.</div>`;
-const TABS = () => [['reading', 'Lendo', countOf('reading')], ['want', 'Quero ler', countOf('want')], ['read', 'Lidos', countOf('read')], ['owned', 'Tenho', countOf('owned')]];
+const countOf = s => Object.values(lib()).filter(e => s === 'owned' ? e.o : e.s === s).length;
+const mine = s => Object.entries(lib()).filter(([, e]) => s === 'owned' ? e.o : e.s === s).map(([id]) => B[id]);
+const TABS = () => [['read', 'Lidos', countOf('read')], ['reading', 'Lendo', countOf('reading')], ['want', 'Quero ler', countOf('want')], ['owned', 'Tenho', countOf('owned')]];
 const roll = n => `<span class="roll num" data-roll="${n}">${String(n).split('').map(() => `<i>${[0,1,2,3,4,5,6,7,8,9].map(d => `<s>${d}</s>`).join('')}</i>`).join('')}</span>`;
+/* item do meu acervo: capa + ação rápida de estado + marca de posse (independentes) */
+const myItem = (b, i) => { const e = lib()[b.id] || {};
+  return `<div class="it" style="--i:${i}"><div class="wrap">${cover(b)}${e.o ? '<span class="own">tenho</span>' : ''}
+    <button class="quick ${e.s ? '' : 'none'}" data-quick="${b.id}" aria-label="Alterar estado de ${esc(b.t)}">${ico(e.s ? ST[e.s].i : 'plus')}${e.s ? `<b>${ST[e.s].l}</b>` : ''}</button></div>
+    <div class="meta"><b>${esc(b.t)}</b><span>${esc(b.a)}</span></div></div>`; };
+const slots = (n, add = true) => Array.from({ length: n }, (_, i) => i === 0 && add ? `<a class="slot add" href="#/buscar" aria-label="Adicionar livro">${ico('plus')}</a>` : '<div class="slot"></div>').join('');
+const shelf = books => { const d = S.density === 'dense';
+  if (!Object.keys(lib()).length) return `<div class="grid start slots">${slots(6)}</div>`;
+  if (!books.length) return `<p class="muted" style="padding:40px 0">Nenhum livro neste estado.</p>`;
+  return `<div class="grid ${d ? 'dense' : ''}">${books.map(myItem).join('')}</div>`; };
+const plainGrid = books => `<div class="grid">${books.map((b, i) => `<div class="it" style="--i:${i}">${cover(b)}<div class="meta"><b>${esc(b.t)}</b><span>${esc(b.a)}</span></div></div>`).join('')}</div>`;
 
 /* ============================ telas ============================ */
 const V = {
   inicio() {
-    const now = FEED.filter(f => f[2] === 'reading');
+    if (S.fresh) return V.inicioVazio();
+    const now = feed().filter(f => f[2] === 'reading').filter((f, i, a) => a.findIndex(x => x[0] === f[0]) === i);
+    const seen = new Set(), posts = feed().filter(f => !seen.has(f[1]) && seen.add(f[1]));
     return topbar() + `<main class="page view-enter">
-      <div class="head" style="padding-bottom:8px"><span class="label">Lendo agora</span></div>
-      <div class="now">${now.map(([p, b]) => `<a class="duo" href="#/obra/${b}"><span class="pin">${cover(B[b], 'span')}${av(p, 24)}</span><span class="who">${first(p)}<span>${esc(B[b].t)}</span></span></a>`).join('')}
-        <a class="duo" href="#/obra/13"><span class="pin">${cover(B[13], 'span')}${av('eu', 24)}</span><span class="who">Você<span>${esc(B[13].t)}</span></span></a></div>
-      <div class="head" style="padding-top:14px"><span class="label">Entre seus amigos</span></div>
-      <div class="wall">${FEED.map(([p, b, s, w, big], i) => `<a class="tile it ${big ? 'big' : ''}" style="--i:${i}" href="#/obra/${b}">
-        <span class="pin" style="display:block">${cover(B[b], 'span')}${av(p, big ? 34 : 28)}</span>
-        <span class="cap"><span><b>${first(p)}</b> ${VERB[s]}</span><time>${w}</time></span>${big ? `<div class="title">${esc(B[b].t)}</div>` : ''}</a>`).join('')}</div>
+      <div class="head" style="padding-bottom:10px"><span class="label">Lendo agora</span></div>
+      <div class="now">${now.map(([p, b]) => `<a class="duo" href="#/obra/${b}"><span class="who">${av(p)}${cover(B[b], 'span')}</span><p>${first(p)}<span>${esc(B[b].t)}</span></p></a>`).join('')}</div>
+      <div class="head" style="padding-top:8px"><h1 class="h1">Entre seus amigos</h1></div>
+      <div class="wall">${posts.map(([p, b, s, w], i) => { const also = friendsOf(b).filter(x => x.p !== p), rd = also.filter(x => x.s === 'read').map(x => x.p), ot = also.filter(x => x.s !== 'read').map(x => x.p);
+        return `<article class="post it" style="--i:${i}">
+          <a class="by" href="#/u/${p}">${av(p)}<span><b>${first(p)}</b> ${ST[s].v}</span><time>${w}</time></a>
+          ${cover(B[b])}
+          <a class="t" href="#/obra/${b}">${esc(B[b].t)}<span>${esc(B[b].a)}</span></a>
+          ${rd.length ? `<div class="also">${avs(rd, 20)}<span>${names(rd)} também ${rd.length > 1 ? 'leram' : 'leu'}</span></div>` : ot.length ? `<div class="also">${avs(ot, 20)}<span>${names(ot)} também ${ot.length > 1 ? 'têm' : 'tem'} na estante</span></div>` : ''}
+        </article>`; }).join('')}</div></main>`;
+  },
+  inicioVazio() {
+    const n = Object.keys(lib()).length;
+    return topbar() + `<main class="page view-enter"><section class="fresh-hero">
+      <span class="label">${n ? `${n} ${n > 1 ? 'livros' : 'livro'} na estante` : 'Bem-vinda, Marina'}</span>
+      <h1 class="h1" style="margin-top:12px">${n ? 'Agora, chame alguém.' : 'Comece por um livro.'}</h1>
+      ${n ? `<div style="display:flex;align-items:center;margin:34px 0 28px"><span class="ghost-av"></span><span class="ghost-av"></span><span class="ghost-av"></span></div>
+        <div class="fresh-acts"><button class="btn" data-toast="Link de convite copiado">${ico('link')}Copiar convite</button><a class="btn ghost" href="#/buscar">${ico('search')}Procurar pessoas</a></div>`
+      : `<div class="fresh-row">${slots(6)}</div>
+        <div class="fresh-acts"><a class="btn" href="#/buscar">${ico('search')}Buscar um livro</a><a class="btn ghost" href="#/importar">${ico('upload')}Trazer vários</a></div>`}
+      </section>
+      <div class="sec" style="margin-top:9cqh"><span class="label">Amigos</span></div>
+      <p class="muted" style="margin:0;max-width:40ch">O que seus amigos lerem aparece aqui.</p>
+      ${n ? '' : `<div style="display:flex;align-items:center;gap:14px;margin-top:18px"><span style="display:flex"><span class="ghost-av"></span><span class="ghost-av"></span><span class="ghost-av"></span></span><button class="chip" data-toast="Link de convite copiado">${ico('link')}Copiar convite</button></div>`}
     </main>`;
   },
-  buscar() {
-    return topbar() + `<main class="page view-enter" id="results">${V.results()}</main>`;
-  },
+  buscar() { return topbar() + `<main class="page view-enter" id="results">${V.results()}</main>`; },
   results() {
-    const q = S.q.trim().toLowerCase(), f = S.filter;
-    const books = B.filter(b => !q || (b.t + ' ' + b.a).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q.normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
-    const people = Object.keys(P).filter(k => k !== 'eu' && (!q || P[k].n.toLowerCase().includes(q)));
-    const chips = `<div style="display:flex;gap:8px">${[['all', 'Tudo'], ['books', 'Livros'], ['people', 'Pessoas']].map(([v, l]) => `<button class="chip ${f === v ? 'on' : ''}" data-filter="${v}">${l}</button>`).join('')}</div>`;
-    const friends = b => { const fr = FRIENDS_OF(b.id).map(x => x.p); return fr.length ? `<div class="friends-line">${avs(fr, 20)}<span>${fr.length === 1 ? first(fr[0]) : fr.length + ' amigos'}</span></div>` : ''; };
-    return `<div class="head">${q ? `<h1 class="h1">${books.length + (f !== 'books' ? people.length : 0)} <span class="muted">para “${esc(S.q)}”</span></h1>` : `<h1 class="h1">O que seus amigos<br>andam lendo</h1>`}${chips}</div>
-      ${f !== 'books' && people.length ? `<div class="people">${people.map(k => `<a class="person" href="#/u/${k}">${av(k)}<b style="font-weight:550">${first(k)}</b><span>@${P[k].u}</span></a>`).join('')}</div>` : ''}
-      ${f !== 'people' ? gridOf(books, friends, false) : ''}
-      ${f !== 'people' ? `<div class="outside"><span>${q ? 'Não é nenhum destes?' : 'Não achou o livro no catálogo?'}</span><button class="btn sm ghost" data-toast="Buscando na Open Library…">${ico('search')}Buscar na internet</button><button class="btn sm line" data-toast="Abre o cadastro manual">${ico('plus')}Cadastrar à mão</button></div>` : ''}`;
+    const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), q = norm(S.q.trim()), f = S.filter;
+    const info = b => { const fr = friendsOf(b.id); return { b, rd: fr.filter(x => x.s === 'read').map(x => x.p), ng: fr.filter(x => x.s === 'reading').map(x => x.p), wt: fr.filter(x => x.s === 'want').map(x => x.p) }; };
+    let books = B.filter(b => !q || norm(b.t + ' ' + b.a).includes(q)).map(info).sort((x, y) => y.rd.length - x.rd.length || (y.ng.length + y.wt.length) - (x.ng.length + x.wt.length));
+    if (f === 'read') books = books.filter(x => x.rd.length);
+    const people = friendKeys().filter(k => !q || norm(P[k].n).includes(q));
+    const chips = S.fresh ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap">${[['all', 'Tudo'], ['read', 'Lidos por amigos'], ['people', 'Pessoas']].map(([v, l]) => `<button class="chip ${f === v ? 'on' : ''}" data-filter="${v}">${l}</button>`).join('')}</div>`;
+    const item = ({ b, rd, ng, wt }, i) => `<div class="it" style="--i:${i}">${cover(b)}<div class="meta" style="min-height:0"><b>${esc(b.t)}</b><span>${esc(b.a)}</span></div>
+      ${rd.length ? `<div class="soc">${avs(rd, 22)}<span><b>${names(rd)}</b> ${rd.length > 1 ? 'leram' : 'leu'}</span></div>` : ''}
+      ${ng.length ? `<div class="soc minor">${mark('reading')}<span>${names(ng)} ${ng.length > 1 ? 'estão lendo' : 'está lendo'}</span></div>` : ''}
+      ${wt.length ? `<div class="soc minor">${mark('want')}<span>${names(wt)} ${wt.length > 1 ? 'querem ler' : 'quer ler'}</span></div>` : ''}</div>`;
+    return `<div class="head">${q ? `<h1 class="h1"><span class="num">${f === 'people' ? people.length : books.length}</span> <span class="muted">para “${esc(S.q)}”</span></h1>` : `<h1 class="h1">${S.fresh ? 'Encontre seu primeiro livro' : 'O que seus amigos já leram'}</h1>`}${chips}</div>
+      ${f !== 'read' && !S.fresh && people.length ? `<div class="people">${people.map(k => `<a class="person" href="#/u/${k}">${av(k)}${first(k)}<span>@${P[k].u}</span></a>`).join('')}</div>` : ''}
+      ${f !== 'people' ? `<div class="grid start">${books.map(item).join('')}</div>` : ''}
+      ${f !== 'people' ? `<div class="outside"><span>${q ? 'Não é nenhum destes?' : 'Não achou no catálogo?'}</span><button class="btn sm ghost" data-toast="Buscando na Open Library…">${ico('search')}Buscar na internet</button><button class="btn sm line" data-toast="Abre o cadastro manual">${ico('plus')}Cadastrar à mão</button></div>` : ''}`;
   },
   biblioteca() {
+    const n = Object.keys(lib()).length;
     return topbar() + `<main class="page view-enter">
-      <div class="head"><div><span class="label">Seu acervo · <span class="num">${Object.keys(S.lib).length}</span> livros</span><h1 class="h1" style="margin-top:10px">Biblioteca</h1></div>
-        <div style="display:flex;gap:8px;align-items:center">${seg('density', [['cozy', ico('grid')], ['dense', ico('dense')]], S.density)}<a class="btn" href="#/importar">${ico('plus')}Adicionar</a></div></div>
-      ${seg('tab', TABS(), S.tab, 'scrollx')}
-      <div id="shelf" style="margin-top:28px">${gridOf(mine(S.tab))}</div></main>`;
+      <div class="head"><div><span class="label">Seu acervo · <span class="num" id="total">${n}</span> ${n === 1 ? 'livro' : 'livros'}</span><h1 class="h1" style="margin-top:10px">Biblioteca</h1></div>
+        <div style="display:flex;gap:8px;align-items:center">${n ? seg('density', [['cozy', ico('grid')], ['dense', ico('dense')]], S.density) : ''}<a class="btn" href="#/importar">${ico('plus')}Adicionar</a></div></div>
+      <div id="tabs">${n ? seg('tab', TABS(), S.tab, 'scrollx') : ''}</div>
+      <div id="shelf" style="margin-top:28px">${shelf(n ? mine(S.tab) : [])}</div></main>`;
   },
   perfil(k = 'eu') {
-    const me = k === 'eu', p = P[k];
-    const books = me ? mine(S.tab) : FEED.filter(f => f[0] === k).map(f => B[f[1]]).concat(B.slice(3, 9));
+    if (k !== 'eu') return V.amigo(k);
+    const p = P.eu, n = Object.keys(lib()).length;
     return topbar() + `<main class="page view-enter">
-      <section class="prof">${av(k)}<div style="flex:1;min-width:0">
-        <h1 class="h1">${esc(p.n)}</h1><div class="handle" style="margin-top:8px">@${p.u}${me ? ` · ${ico('lock').replace('class="ico', 'style="width:11px;height:11px;vertical-align:-1px" class="ico')} só amigos` : ''}</div>
-        ${p.bio ? `<p class="muted" style="margin:12px 0 0;max-width:46ch">${esc(p.bio)}</p>` : ''}
-        <div class="stats"><div class="stat"><b>${roll(me ? countOf('read') : 47)}</b><span>lidos</span></div><div class="stat"><b>${roll(me ? countOf('reading') : 2)}</b><span>lendo</span></div>
-          <a class="stat" href="#/perfil"><b>${roll(me ? 5 : 128)}</b><span>seguindo</span></a><a class="stat" href="#/perfil"><b>${roll(me ? 12 : 96)}</b><span>seguidores</span></a></div>
-        <div style="display:flex;gap:8px;margin-top:22px">${me
-          ? `<button class="btn sm ghost" data-toast="Abre os ajustes do perfil">Editar perfil</button><button class="btn sm line" data-toast="Link do perfil copiado">${ico('share')}Compartilhar</button>`
-          : `<button class="btn sm" data-swapbtn><span class="swap"><span class="a">Seguir</span><span class="b">${ico('check')}Seguindo</span></span></button><span class="chip on" style="pointer-events:none">3 em comum</span>`}</div>
+      <section class="prof">${av('eu')}<div style="flex:1;min-width:0">
+        <h1 class="h1">${esc(p.n)}</h1><div class="handle">@${p.u} · ${ico('lock')} só amigos</div>
+        ${S.fresh ? '' : `<p class="muted" style="margin:12px 0 0;max-width:46ch">${esc(p.bio)}</p>`}
+        <div class="stats"><span><b>${roll(countOf('read'))}</b> lidos</span><a href="#/perfil"><b>${roll(S.fresh ? 0 : 5)}</b> seguindo</a><a href="#/perfil"><b>${roll(S.fresh ? 0 : 12)}</b> seguidores</a></div>
+        <div style="display:flex;gap:8px;margin-top:20px;flex-wrap:wrap">${S.fresh ? `<button class="btn sm" data-toast="Link de convite copiado">${ico('link')}Convidar amigos</button><button class="btn sm ghost" data-toast="Abre os ajustes do perfil">Completar perfil</button>`
+          : `<button class="btn sm ghost" data-toast="Abre os ajustes do perfil">Editar perfil</button><button class="btn sm line" data-toast="Link do perfil copiado">${ico('share')}Compartilhar</button>`}</div>
       </div></section>
-      <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">${me ? seg('tab', TABS(), S.tab, 'scrollx') : seg('ftab', [['a', 'Lidos', 47], ['b', 'Lendo', 2], ['c', 'Quer ler', 9]], 'a', 'scrollx')}</div>
-      <div id="shelf" style="margin-top:28px">${gridOf(books)}</div></main>`;
+      <div id="tabs">${n ? seg('tab', TABS(), S.tab, 'scrollx') : ''}</div>
+      <div id="shelf" style="margin-top:28px">${shelf(n ? mine(S.tab) : [])}</div></main>`;
+  },
+  amigo(k) {
+    const p = P[k], theirs = FEED_ALL.filter(f => f[0] === k), L = S.full;
+    const common = theirs.filter(f => L[f[1]]?.s || L[f[1]]?.o).concat(k === 'ana' ? [['ana', 13, 'want'], ['ana', 1, 'read']] : []).filter((f, i, a) => a.findIndex(x => x[1] === f[1]) === i);
+    const rel = f => { const me = L[f[1]]?.s; return f[2] === 'read' && me === 'read' ? 'Vocês leram' : f[2] === 'read' ? `${first(k)} leu · você ${me === 'want' ? 'quer ler' : me === 'reading' ? 'está lendo' : 'tem'}` : me === 'read' ? `Você leu · ${first(k)} ${ST[f[2]].v}` : 'Na estante dos dois'; };
+    const books = { read: theirs.filter(f => f[2] === 'read').map(f => B[f[1]]).concat(B.slice(6, 10)), reading: theirs.filter(f => f[2] === 'reading').map(f => B[f[1]]), want: theirs.filter(f => f[2] === 'want').map(f => B[f[1]]) };
+    V._friendBooks = books;
+    return topbar() + `<main class="page view-enter">
+      <section class="prof" style="padding-bottom:10px">${av(k)}<div style="flex:1;min-width:0">
+        <h1 class="h1">${esc(p.n)}</h1><div class="handle">@${p.u} · segue você</div>
+        ${p.bio ? `<p class="muted" style="margin:12px 0 0;max-width:46ch">${esc(p.bio)}</p>` : ''}
+        <div style="display:flex;gap:8px;margin-top:20px"><button class="btn sm follow on" data-follow="${k}"><span class="swap"><span class="a">Seguir</span><span class="b">${ico('check')}Seguindo</span></span></button></div>
+      </div></section>
+      ${common.length ? `<div class="sec">${avs(['eu', k], 26)}<h2 class="h2"><span class="num">${common.length}</span> em comum</h2></div>
+        <div class="common">${common.map((f, i) => `<div class="it" style="--i:${i}">${cover(B[f[1]])}<div class="meta"><b>${esc(B[f[1]].t)}</b><span>${rel(f)}</span></div></div>`).join('')}</div>` : ''}
+      <div class="sec" style="justify-content:space-between;flex-wrap:wrap"><h2 class="h2">Estante de ${first(k)}</h2>${seg('ftab', [['read', 'Lidos', books.read.length], ['reading', 'Lendo', books.reading.length], ['want', 'Quer ler', books.want.length]], 'read', 'scrollx')}</div>
+      <div id="shelf">${plainGrid(books.read)}</div></main>`;
   },
   obra(id = 0) {
-    const b = B[id] || B[0], e = S.lib[b.id] || {}, fr = FRIENDS_OF(b.id);
-    const names = fr.slice(0, 2).map(x => `<b style="font-weight:550">${first(x.p)}</b>`).join(' e ');
-    const st = [['want', 'Quero ler'], ['reading', 'Lendo'], ['read', 'Já li']];
-    return topbar() + `<main class="page view-enter"><a class="iconbtn" href="javascript:history.back()" style="margin:6px 0 0 -8px" aria-label="Voltar">${ico('back')}</a>
+    const b = B[id] || B[0], e = lib()[b.id] || {}, fr = friendsOf(b.id), rd = fr.filter(x => x.s === 'read'), ot = fr.filter(x => x.s !== 'read');
+    const others = ot.map(x => `<span>${av(x.p, 22)}<span><b>${first(x.p)}</b> ${ST[x.s].v}</span></span>`).join('');
+    return topbar() + `<main class="page view-enter"><a class="iconbtn" href="javascript:history.back()" style="margin:6px 0 0 -10px" aria-label="Voltar">${ico('back')}</a>
       <div class="work"><div class="tilt" id="tilt">${cover(b, 'div')}</div>
-      <div class="info"><span class="label">${esc(b.a)} · ${b.y}</span><h1 class="h1" style="margin-top:12px;font-size:clamp(30px,5cqw,56px)">${esc(b.t)}</h1>
-        <div class="acts">${seg('status', st, e.s || '')}
+      <div class="info"><span class="label">${esc(b.a)} · ${b.y}</span><h1 class="h1" style="margin-top:12px;font-size:clamp(30px,5cqw,54px)">${esc(b.t)}</h1>
+        <div class="acts">${seg('status', [['want', 'Quero ler'], ['reading', 'Lendo'], ['read', 'Já li']], e.s || '')}
           <button class="toggle ${e.o ? 'on' : ''}" data-act="own"><span class="box">${ico('check')}</span>Tenho</button></div>
         <div class="fold ${e.s === 'read' ? 'open' : ''}" id="when"><div><p class="muted" style="margin:14px 0 0;font-size:13.5px">Terminou em <button class="chip" style="margin-left:6px" data-toast="Abre o seletor de mês">março de 2026</button></p></div></div>
-        ${fr.length ? `<section class="fr exp" id="fr"><button class="fr-sum" data-act="exp">${avs(fr.map(x => x.p), 34, 4)}<p>${names}${fr.length > 2 ? ` e mais ${fr.length - 2}` : ''} <span class="muted">${fr.length > 1 ? 'têm este livro na estante' : VERB[fr[0].s] + ' este livro'}</span></p>${ico('down', 'chev')}</button>
-          <div class="body"><div>${fr.map(x => `<div class="row">${av(x.p)}<p>${esc(P[x.p].n)}<span>${VERB[x.s]}${x.s === 'read' ? ' em março de 2026' : ''}</span></p><button class="btn sm ghost" data-ask="${x.p}" data-book="${b.id}">${ico('ask')}Perguntar</button></div>`).join('')}</div></div></section>`
-          : `<p class="muted fr" style="padding-top:14px;border-top:1px solid var(--line)">Nenhum amigo leu ainda. Você pode ser a primeira pessoa.</p>`}
-        <section class="exp" id="det"><button class="fr-sum" data-act="exp" data-t="det"><p class="muted">Edição e correções</p>${ico('down', 'chev')}</button>
+        ${rd.length ? `<section class="panel"><div class="ph">${avs(rd.map(x => x.p), 34, 4)}<h2 class="h2">${names(rd.map(x => x.p))} já ${rd.length > 1 ? 'leram' : 'leu'}</h2></div>
+            ${rd.map(x => `<div class="row"><a href="#/u/${x.p}">${av(x.p)}</a><p>${esc(P[x.p].n)}<span>${mark('read')}leu em março de 2026</span></p><button class="btn sm accent" data-ask="${x.p}" data-book="${b.id}">Perguntar</button></div>`).join('')}
+            ${ot.length ? `<div class="others">${others}</div>` : '<div style="height:10px"></div>'}</section>`
+          : ot.length ? `<section class="panel"><div class="ph"><h2 class="h2">Ninguém terminou ainda</h2></div><div class="others" style="border:0;padding-top:4px">${others}</div></section>`
+          : `<section class="panel ghost"><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><span style="display:flex"><span class="ghost-av"></span><span class="ghost-av"></span></span><p style="margin:0;flex:1;min-width:160px" class="muted">Nenhum amigo leu ainda.</p><button class="chip" data-toast="Link de convite copiado">${ico('link')}Convidar</button></div></section>`}
+        <section class="exp"><button class="exp-sum" data-act="exp">Edição e correções${ico('down', 'chev')}</button>
           <div class="body"><div><dl class="dl"><dt>Sua edição</dt><dd>Todavia, 2019 · português</dd><dt>ISBN</dt><dd class="num">978-65-80309-31-3</dd><dt>Privacidade</dt><dd>Visível para seus amigos</dd></dl>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;padding-bottom:8px"><button class="chip" data-toast="Abre a troca de edição">Trocar edição</button><button class="chip" data-toast="Livro escondido dos outros">${ico('lock')}Esconder</button><button class="chip" data-toast="Abre a sugestão de duplicata">Sugerir correção</button></div></div></div></section>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;padding-bottom:8px"><button class="chip" data-toast="Abre a troca de edição">Trocar edição</button><button class="chip" data-toast="Livro escondido dos outros">${ico('lock')}Esconder</button><button class="chip" data-toast="Abre a sugestão de correção">Sugerir correção</button></div></div></div></section>
       </div></div></main>`;
   },
   importar() {
     const ways = [['foto', 'camera', 'Foto da estante', 'Lê as lombadas'], ['isbn', 'barcode', 'Código de barras', 'Um livro após o outro'], ['csv', 'file', 'Arquivo CSV', 'Goodreads ou planilha'], ['lista', 'list', 'Digitar lista', 'Títulos ou ISBNs']];
-    const picks = [0, 5, 9, 15, 18, 6, 3, 12];
+    const picks = [0, 5, 9, 15, 18, 6, 20, 12];
     return topbar() + `<main class="page view-enter"><div class="head"><div><span class="label">Adicionar livros</span><h1 class="h1" style="margin-top:10px">${S.importing ? 'Confira antes de importar' : 'Traga sua estante'}</h1></div>
         ${S.importing ? `<button class="btn sm ghost" data-act="reimport">${ico('back')}Trocar arquivo</button>` : ''}</div>
-      ${S.importing ? `<div class="grid" id="picks">${picks.map((id, i) => `<button class="it pick on" style="--i:${i};text-align:left" data-pick><span class="ck">${ico('check')}</span>${cover(B[id], 'span')}<div class="meta"><b>${esc(B[id].t)}</b><span>${i % 3 ? 'Já li' : 'Tenho'}</span></div></button>`).join('')}</div>
+      ${S.importing ? `<div class="grid" id="picks">${picks.map((id, i) => `<div class="it" style="--i:${i}"><button class="pick on" data-pick="${id}"><span class="ck">${ico('check')}</span>${cover(B[id], 'span')}</button><div class="meta"><b>${esc(B[id].t)}</b><span>${i % 3 ? 'Já li' : 'Tenho'}</span></div></div>`).join('')}</div>
         <div class="bar"><span><b class="num" id="npick">${picks.length}</b> livros</span><button class="btn sm" data-act="doimport">Importar</button></div>`
       : `<div class="ways">${ways.map(([v, i, t, d]) => `<button class="way ${S.way === v ? 'on' : ''}" data-way="${v}"><span class="ib">${ico(i)}</span><span><b>${t}</b><span>${d}</span></span></button>`).join('')}</div>
         <div id="wayBody">${V.way()}</div>`}</main>`;
   },
   way() {
-    const w = S.way;
-    if (w === 'csv') return `<div class="drop" data-act="drop"><div class="stack"><s></s><s></s><s>${ico('upload')}</s></div><b style="font-weight:550;font-size:16px">Solte o arquivo aqui</b><p class="muted" style="margin:6px 0 0;font-size:13.5px">ou clique para escolher · CSV do Goodreads ou qualquer planilha</p></div>`;
+    const w = S.way, box = (i, t, d) => `<button class="drop" data-act="drop"><div class="stack"><s></s><s></s><s>${ico(i)}</s></div><b style="font-size:16px">${t}</b><p class="muted" style="margin:6px 0 0;font-size:13.5px">${d}</p></button>`;
+    if (w === 'csv') return box('upload', 'Solte o arquivo aqui', 'ou toque para escolher · CSV do Goodreads ou qualquer planilha');
     if (w === 'lista') return `<div class="drop" style="cursor:default;text-align:left;padding:22px"><textarea class="input" style="height:150px;padding:14px;resize:none;background:var(--bg)" placeholder="Um livro por linha&#10;Vidas secas - Graciliano Ramos&#10;9788535914849"></textarea><div style="text-align:right;margin-top:14px"><button class="btn sm" data-act="drop">Procurar livros</button></div></div>`;
-    if (w === 'isbn') return `<div class="drop" data-act="drop"><div class="stack"><s></s><s></s><s>${ico('barcode')}</s></div><b style="font-weight:550;font-size:16px">Abrir a câmera</b><p class="muted" style="margin:6px 0 0;font-size:13.5px">Aponte para o código de barras na contracapa</p></div>`;
-    return `<div class="drop" data-act="drop"><div class="stack"><s></s><s></s><s>${ico('camera')}</s></div><b style="font-weight:550;font-size:16px">Fotografar a estante</b><p class="muted" style="margin:6px 0 0;font-size:13.5px">Experimental · você confirma cada livro antes de salvar</p></div>`;
+    if (w === 'isbn') return box('barcode', 'Abrir a câmera', 'Aponte para o código de barras na contracapa');
+    return box('camera', 'Fotografar a estante', 'Experimental · você confirma cada livro antes de salvar');
   },
   conversas(open) {
+    if (S.fresh) return topbar() + `<main class="page view-enter"><div class="head"><h1 class="h1">Conversas</h1></div><p class="muted" style="max-width:36ch;margin:0 0 20px">Abra um livro que um amigo leu e pergunte o que ele achou.</p><a class="btn ghost" href="#/buscar">${ico('search')}Buscar um livro</a></main>`;
     const list = [['ana', 0, 'Te empresto o meu se quiser.', 1], ['bruno', 13, 'Você: O segundo livro compensa?', 0], ['davi', 2, 'Reli ano passado, continua atual.', 0]];
     return topbar() + `<div class="chat view-enter" data-pane="${open ? 'thread' : 'list'}">
       <aside class="list"><div class="label" style="padding:8px 10px 14px">Conversas</div>${list.map(([p, b, t, u], i) => `<a class="conv ${i === 0 ? 'on' : ''}" href="#/conversas/1">${cover(B[b], 'span')}<p>${first(p)} · <span style="display:inline;color:var(--muted);font-weight:400">${esc(B[b].t)}</span><span>${esc(t)}</span></p>${u ? '<span class="un"></span>' : ''}</a>`).join('')}</aside>
-      <section class="thread"><div class="ctx"><a class="iconbtn" href="#/conversas" style="margin-left:-8px" aria-label="Voltar">${ico('back')}</a>${cover(B[0])}<p>${esc(B[0].t)}<span>com ${esc(P.ana.n)}</span></p></div>
+      <section class="thread"><div class="ctx"><a class="iconbtn" href="#/conversas" style="margin-left:-10px" aria-label="Voltar">${ico('back')}</a>${cover(B[0])}<p>${esc(B[0].t)}<span>com ${esc(P.ana.n)} · ela leu em março de 2026</span></p></div>
         <div class="msgs" id="msgs"><span class="label day">hoje</span>${S.chat.map(([w, t]) => `<div class="msg ${w === 'eu' ? 'me' : ''}">${esc(t)}</div>`).join('')}</div>
         <form class="composer" id="composer"><input placeholder="Responder a Ana" autocomplete="off" /><button class="send" aria-label="Enviar">${ico('up')}</button></form></section></div>`;
   },
   sistema() {
-    const sw = [['--bg', 'Fundo'], ['--surface', 'Superfície'], ['--sunk', 'Rebaixo'], ['--ink', 'Tinta'], ['--muted', 'Secundário'], ['--accent', 'Acento']];
-    const from = [
-      ['Versão original', 'Paleta fria “Lumina”, um único acento azul, navegação flutuante em pílula com a bolha de seleção, rótulos em caixa alta espaçada.'],
-      ['PanelUI', 'O dock que vira campo de busca (⌘K), a capa que inclina sob o cursor, a confirmação compacta em pílula e os contadores que rolam no perfil.'],
-      ['Arc UI', 'Grupo de avatares, seletor segmentado, folha inferior, bloco expansível, conversa, área de soltar arquivo, filtros, menu do usuário e troca de tema.'],
-      ['Bencho', 'Como as coisas respondem: ícones do dock crescem perto do cursor, botão troca o rótulo pela confirmação, envio com retorno imediato.'],
-      ['Cosmos', 'Só o conceito: o acervo como mural, capas no lugar de listas e espaço vazio como parte da composição.'],
-    ];
-    return topbar() + `<main class="page view-enter"><div class="head"><div><span class="label">Sistema visual</span><h1 class="h1" style="margin-top:10px">Uma linguagem só</h1></div></div>
+    const sw = [['--bg', 'Fundo'], ['--surface', 'Superfície'], ['--sunk', 'Rebaixo'], ['--ink', 'Tinta'], ['--muted', 'Texto secundário'], ['--accent', 'Acento']];
+    return topbar() + `<main class="page view-enter"><div class="head"><div><span class="label">Sistema visual</span><h1 class="h1" style="margin-top:10px">Lumina</h1></div></div>
       <div class="sys" style="display:grid;grid-template-columns:1fr 1fr;gap:56px 64px">
-        <section><span class="label">Cor</span><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px">${sw.map(([v, l]) => `<div><div style="height:64px;border-radius:14px;background:var(${v});box-shadow:inset 0 0 0 1px var(--line)"></div><div style="font-size:12.5px;margin-top:7px">${l}</div></div>`).join('')}</div></section>
-        <section><span class="label">Tipografia · Geist e Geist Mono</span><div class="h1" style="margin-top:14px">Torto arado</div><p class="muted" style="margin:8px 0 10px">Texto corrido em 15 px, peso regular, para ler sem esforço.</p><span class="label">Rótulo · 10,5 px · caixa alta</span></section>
-        <section><span class="label">Controles</span><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center"><button class="btn">Principal</button><button class="btn ghost">Secundário</button><button class="btn line">Contorno</button><button class="chip on">Filtro ativo</button><button class="chip">Filtro</button></div>
+        <section><span class="label">Cor</span><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px">${sw.map(([v, l]) => `<div><div style="height:60px;border-radius:14px;background:var(${v});box-shadow:inset 0 0 0 1px var(--line)"></div><div style="font-size:13px;margin-top:7px">${l}</div></div>`).join('')}</div></section>
+        <section><span class="label">Tipografia · Geist e Geist Mono</span><div class="h1" style="margin-top:14px">Torto arado</div><p class="muted" style="margin:8px 0 10px">Texto secundário em 15 px, mais escuro que na primeira rodada.</p><span class="label">Rótulo · 11 px · caixa alta</span></section>
+        <section><span class="label">Estado de leitura · sempre com texto</span><div style="display:grid;gap:12px;margin-top:14px;font-size:14.5px">
+          <span style="display:flex;gap:10px;align-items:center">${mark('read')}<span><b>Leu</b> — marca cheia; aparece primeiro, com o nome em destaque</span></span>
+          <span style="display:flex;gap:10px;align-items:center">${mark('reading')}<span><b>Está lendo</b> — contorno no acento</span></span>
+          <span style="display:flex;gap:10px;align-items:center">${mark('want')}<span><b>Quer ler</b> — contorno neutro</span></span>
+          <span style="display:flex;gap:10px;align-items:center"><span class="own" style="position:static">tenho</span><span>Posse é uma etiqueta à parte, combinável com qualquer estado</span></span></div></section>
+        <section><span class="label">Controles</span><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center"><button class="btn">Principal</button><button class="btn accent">Perguntar</button><button class="btn ghost">Secundário</button><button class="chip on">Filtro ativo</button><button class="chip">Filtro</button></div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center">${seg('demo', [['a', 'Quero ler'], ['b', 'Lendo'], ['c', 'Já li']], 'b')}<button class="toggle on" data-act="demo"><span class="box">${ico('check')}</span>Tenho</button></div></section>
-        <section><span class="label">Pessoas e capas</span><div style="display:flex;gap:26px;margin-top:14px;align-items:flex-end"><span class="pin" style="display:block;width:92px">${cover(B[0], 'span')}${av('ana', 30)}</span><div>${avs(['ana', 'bruno', 'carla', 'davi', 'lia'], 36, 4)}<p class="muted" style="margin:10px 0 0;font-size:13px;max-width:26ch">O avatar encosta na capa: quem leu faz parte do livro.</p></div></div></section>
-        <section><span class="label">Forma e movimento</span><p style="margin:14px 0 0;max-width:44ch">Capas com canto de 5 px e lombada sugerida; controles em pílula; blocos com 20–24 px. Movimento curto (150–350 ms), sempre em resposta a um gesto.</p></section>
-        <section><span class="label">De onde veio cada coisa</span><dl style="margin:14px 0 0;display:grid;gap:12px">${from.map(([a, b]) => `<div><dt style="font-weight:550">${a}</dt><dd class="muted" style="margin:2px 0 0;font-size:13.5px">${b}</dd></div>`).join('')}</dl></section>
+        <section><span class="label">Capas · proporção real</span><div style="display:flex;gap:14px;margin-top:14px;align-items:flex-end">${[0, 1, 5, 14].map(i => `<div style="width:84px">${cover(B[i], 'span')}</div>`).join('')}</div><p class="muted" style="font-size:13.5px;margin:12px 0 0">Nenhuma capa é cortada ou esticada; elas se alinham pela base, como numa prateleira.</p></section>
+        <section><span class="label">Livros sem capa</span><div style="display:flex;gap:14px;margin-top:14px;align-items:flex-end">${[19, 20, 21, 3].map((i, n) => `<div style="width:84px">${cover({ ...B[i], id: n, c: null }, 'span')}</div>`).join('')}</div><p class="muted" style="font-size:13.5px;margin:12px 0 0">Quatro tons da própria paleta, título em Geist, autor em caixa alta e a marca da Estante.</p></section>
+        <section><span class="label">Movimento</span><p style="margin:14px 0 0;max-width:44ch">Só onde explica algo: o seletor desliza para o estado escolhido, o botão vira a confirmação, a folha sobe de onde foi chamada, o dock vira campo de busca. Nada se move sozinho.</p></section>
+        <section><span class="label">Lugares vazios</span><div style="display:grid;grid-template-columns:repeat(4,64px);gap:12px;margin-top:14px">${slots(4)}</div><p class="muted" style="font-size:13.5px;margin:12px 0 0">Conta nova mostra a estante por preencher, com um único convite à ação.</p></section>
       </div></main>`;
   },
   login() {
-    const cols = [0, 1, 2, 3].map(c => `<div class="col">${B.filter(b => b.c).filter((_, i) => i % 4 === c).concat(B.filter(b => b.c).slice(c, c + 2)).map(b => cover(b, 'span')).join('')}</div>`).join('');
+    const cs = B.filter(b => b.c), cols = [0, 1, 2, 3].map(c => `<div class="col">${cs.filter((_, i) => i % 4 === c).concat(cs.slice(c, c + 2)).map(b => cover(b, 'span')).join('')}</div>`).join('');
     return `<div class="login view-enter"><div class="mosaic"><div class="cols">${cols}</div></div>
-      <form class="form" id="loginForm"><a class="brand"><i><s></s><s></s><s></s></i>estante</a>
+      <form class="form" id="loginForm"><span class="brand">${GLYPH}estante</span>
         <h1 class="h1">Os livros dos seus amigos, num só lugar.</h1><p class="muted" style="margin:0 0 26px">Veja quem já leu e pergunte o que achou.</p>
-        ${seg('mode', [['in', 'Entrar'], ['up', 'Criar conta']], S.mode)}
+        ${seg('mode', [['in', 'Entrar'], ['up', 'Criar conta']], S.mode, 'wide')}
         <div class="fold ${S.mode === 'up' ? 'open' : ''}" id="upFields"><div><label class="field"><span>Seu nome</span><input class="input" /></label><label class="field"><span>Código de convite</span><input class="input" placeholder="recebido de quem convidou você" /></label></div></div>
         <label class="field"><span>E-mail</span><input class="input" type="email" /></label><label class="field"><span>Senha</span><input class="input" type="password" /></label>
         <button class="btn block" style="margin-top:22px" id="loginBtn">${S.mode === 'up' ? 'Criar conta' : 'Entrar'}</button>
-        <a class="muted" style="font-size:13px;text-align:center;margin-top:16px" href="#/login">Esqueci a senha</a></form></div>`;
+        <a class="muted" style="font-size:13.5px;text-align:center;margin-top:16px" href="#/login">Esqueci a senha</a></form></div>`;
   },
 };
 
@@ -603,99 +714,121 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const app = $('#app'), scroller = $('#scroll'), dock = $('#dock'), q = $('#q');
 const SCREENS = [['login', 'Login'], ['inicio', 'Início'], ['buscar', 'Busca'], ['biblioteca', 'Biblioteca'], ['perfil', 'Perfil'], ['u/ana', 'Perfil de amigo'], ['obra/0', 'Obra'], ['importar', 'Importação'], ['conversas/1', 'Conversas'], ['sistema', 'Sistema']];
 $('#screens').innerHTML = SCREENS.map(([r, l]) => `<a href="#/${r}" data-s="${r.split('/')[0]}">${l}</a>`).join('');
-$$('.dock .d[data-r]').forEach(d => d.innerHTML = ico({ inicio: 'home', buscar: 'search', biblioteca: 'library', perfil: 'user' }[d.dataset.r]));
-$('.dock .field .ico').outerHTML = ico('search'); $('#qclose').innerHTML = ico('x'); $('#toast i').innerHTML = ico('check');
+$$('.dock .d[data-r]').forEach(d => d.insertAdjacentHTML('afterbegin', ico({ inicio: 'home', buscar: 'search', biblioteca: 'library', perfil: 'user' }[d.dataset.r])));
+$('.dock .field > .ico').outerHTML = ico('search'); $('#qclose').innerHTML = ico('x'); $('#toast i').innerHTML = ico('check');
 
-function thumbs(animate) {
+/* capas: marca quando carregou (para soltar a proporção real) e troca pela lombada tipográfica se falhar */
+document.addEventListener('load', e => { const t = e.target; if (t.tagName === 'IMG' && t.parentElement?.classList.contains('cover')) t.parentElement.classList.add('has'); }, true);
+document.addEventListener('error', e => { const t = e.target; if (t.tagName === 'IMG' && t.parentElement?.classList.contains('cover')) { t.parentElement.classList.add('none'); t.remove(); } }, true);
+function after(animate) {
+  $$('.cover img').forEach(i => i.complete && i.naturalWidth && i.parentElement.classList.add('has'));
   $$('.seg', app).forEach(s => { const on = $('button.on', s), t = $('.thumb', s); if (!t) return;
     if (!animate) t.style.transition = 'none';
-    if (on) { t.style.width = on.offsetWidth + 'px'; t.style.transform = `translateX(${on.offsetLeft}px)`; t.style.opacity = 1; } else { t.style.opacity = 0; }
+    if (on) { t.style.width = on.offsetWidth + 'px'; t.style.transform = `translateX(${on.offsetLeft}px)`; t.style.opacity = 1; } else t.style.opacity = 0;
     if (!animate) requestAnimationFrame(() => t.style.transition = ''); });
 }
-function rolls() { requestAnimationFrame(() => requestAnimationFrame(() => $$('[data-roll]', app).forEach(r => String(r.dataset.roll).split('').forEach((d, i) => r.children[i].style.transform = `translateY(-${d}em)`)))); }
+function rolls() { requestAnimationFrame(() => requestAnimationFrame(() => $$('[data-roll]', app).forEach(r => String(r.dataset.roll).split('').forEach((d, i) => r.children[i].style.transform = `translateY(-${d * 1.3}em)`)))); }
 function toast(msg) { const t = $('#toast'); $('span', t).textContent = msg; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2000); }
 function menu(open) { S.menu = open; const m = $('#menu');
   m.innerHTML = `<div class="theme"><button class="${S.theme === 'light' ? 'on' : ''}" data-theme="light">${ico('sun')}Claro</button><button class="${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">${ico('moon')}Escuro</button></div><hr>
     <a href="#/perfil">${ico('user')}Meu perfil</a><a href="#/conversas">${ico('chat')}Conversas</a><button data-toast="Abre as conexões">${ico('users')}Conexões</button><button data-toast="Abre os ajustes">${ico('gear')}Ajustes e privacidade</button><hr><a href="#/login">${ico('out')}Sair</a>`;
   m.classList.toggle('open', open); }
 function theme(t) { S.theme = t; app.dataset.theme = t; $$('#themeTog button').forEach(b => b.classList.toggle('on', b.dataset.v === t)); if (S.menu) menu(true); }
-function sheet(html) { $('#sheet').innerHTML = '<div class="grab"></div>' + html; $('#sheet').classList.add('open'); $('#veil').classList.add('open'); setTimeout(() => $('#sheet textarea')?.focus(), 250); }
-function closeSheet() { $('#sheet').classList.remove('open'); $('#veil').classList.remove('open'); }
+function sheet(html) { $('#sheet').innerHTML = '<div class="grab"></div>' + html; $('#sheet').classList.add('open'); $('#veil').classList.add('open'); after(false); }
+function closeSheet() { if (!$('#sheet').classList.contains('open')) return; $('#sheet').classList.remove('open'); $('#veil').classList.remove('open'); refreshShelf(); }
+const curRoute = () => (location.hash.replace(/^#\//, '') || 'inicio').split('/');
+function refreshShelf() { const [r] = curRoute(); if (!['biblioteca', 'perfil'].includes(r) || !$('#shelf')) return;
+  const n = Object.keys(lib()).length; $('#tabs').innerHTML = n ? seg('tab', TABS(), S.tab, 'scrollx') : ''; $('#shelf').innerHTML = shelf(n ? mine(S.tab) : []); if ($('#total')) $('#total').textContent = n; after(false); }
 
 function route() {
-  const [r = 'inicio', arg] = (location.hash.replace(/^#\//, '') || 'inicio').split('/');
-  menu(false); closeSheet();
-  const html = r === 'obra' ? V.obra(+arg || 0) : r === 'u' ? V.perfil(arg) : r === 'conversas' ? V.conversas(arg) : (V[r] || V.inicio)();
-  scroller.innerHTML = html; scroller.scrollTop = 0;
+  const [r, arg] = curRoute();
+  menu(false); $('#sheet').classList.remove('open'); $('#veil').classList.remove('open');
+  scroller.innerHTML = r === 'obra' ? V.obra(+arg || 0) : r === 'u' ? V.perfil(arg) : r === 'conversas' ? V.conversas(arg) : (V[r] || V.inicio)();
+  scroller.scrollTop = 0;
   dock.classList.toggle('hidden', r === 'login'); dock.classList.toggle('search', r === 'buscar');
-  $$('.dock .d[data-r]').forEach(d => d.classList.toggle('on', d.dataset.r === (r === 'u' ? 'x' : r)));
-  $$('#screens a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === location.hash || (a.dataset.s === r && !['u', 'perfil', 'obra', 'conversas'].includes(r)) || (r === 'obra' && a.dataset.s === 'obra') || (r === 'conversas' && a.dataset.s === 'conversas') || (r === 'perfil' && a.dataset.s === 'perfil')));
-  if (r === 'buscar') setTimeout(() => q.focus(), 60); else { q.blur(); }
-  thumbs(false); rolls(); tilt();
+  $$('.dock .d[data-r]').forEach(d => d.classList.toggle('on', d.dataset.r === r));
+  $$('#screens a').forEach(a => a.classList.toggle('on', a.dataset.s === r));
+  if (r === 'buscar') { q.value = S.q; if (matchMedia('(hover: hover)').matches) setTimeout(() => q.focus(), 60); } else q.blur();
+  after(false); rolls(); tilt();
   const m = $('#msgs'); if (m) m.scrollTop = 1e6;
 }
-function tilt() { const t = $('#tilt'); if (!t) return; const c = $('.cover', t);
-  t.onpointermove = e => { const r = t.getBoundingClientRect(); c.style.setProperty('--ry', ((e.clientX - r.left) / r.width - .5) * 16 + 'deg'); c.style.setProperty('--rx', -((e.clientY - r.top) / r.height - .5) * 12 + 'deg'); };
+function tilt() { const t = $('#tilt'); if (!t || !matchMedia('(hover: hover)').matches) return; const c = $('.cover', t);
+  t.onpointermove = e => { const r = t.getBoundingClientRect(); c.style.setProperty('--ry', ((e.clientX - r.left) / r.width - .5) * 12 + 'deg'); c.style.setProperty('--rx', -((e.clientY - r.top) / r.height - .5) * 9 + 'deg'); };
   t.onpointerleave = () => { c.style.setProperty('--rx', '0deg'); c.style.setProperty('--ry', '0deg'); }; }
 
-/* segmentados */
+/* estado de leitura e posse: duas coisas independentes */
+function setStatus(id, v) { const L = lib(), wasEmpty = !Object.keys(L).length, e = L[id] || (L[id] = {});
+  if (e.s === v) { delete e.s; if (!e.o) delete L[id]; toast('Estado removido'); return null; }
+  e.s = v; toast(wasEmpty ? 'Primeiro livro na estante' : { want: 'Na lista Quero ler', reading: 'Marcado como Lendo', read: 'Marcado como lido' }[v]); return v; }
+function setOwned(id) { const L = lib(), wasEmpty = !Object.keys(L).length, e = L[id] || (L[id] = {}); e.o = !e.o; const on = !!e.o; if (!e.o && !e.s) delete L[id]; toast(on ? (wasEmpty ? 'Primeiro livro na estante' : 'Você tem este livro') : 'Tirado dos seus livros'); return on; }
+function quick(id) { const b = B[id], e = lib()[id] || {};
+  sheet(`<div class="ctx">${cover(b, 'span')}<p>${esc(b.t)}<span>${esc(b.a)}</span></p></div>
+    <div style="margin:18px 0 12px">${seg('qstatus', [['want', 'Quero ler'], ['reading', 'Lendo'], ['read', 'Já li']], e.s || '', 'wide')}</div>
+    <button class="toggle ${e.o ? 'on' : ''}" data-act="qown" data-id="${id}" style="width:100%"><span class="box">${ico('check')}</span>Tenho este livro</button>
+    <div class="links"><a class="btn sm ghost" href="#/obra/${id}">Abrir ficha</a><button class="btn sm" data-act="closesheet">Pronto</button></div>`);
+  $('#sheet').dataset.id = id; after(false); }
+
 const SEG = {
-  tab(v) { S.tab = v; $('#shelf').innerHTML = gridOf(mine(v)); },
-  ftab() { $('#shelf').innerHTML = gridOf(B.slice(2, 12).sort(() => Math.random() - .5)); },
+  tab(v) { S.tab = v; $('#shelf').innerHTML = shelf(mine(v)); },
+  ftab(v) { $('#shelf').innerHTML = V._friendBooks[v].length ? plainGrid(V._friendBooks[v]) : '<p class="muted" style="padding:30px 0">Nada aqui.</p>'; },
   density(v) { S.density = v; $('#shelf .grid')?.classList.toggle('dense', v === 'dense'); },
-  demo() {},
   mode(v) { S.mode = v; $('#upFields').classList.toggle('open', v === 'up'); $('#loginBtn').textContent = v === 'up' ? 'Criar conta' : 'Entrar'; },
-  status(v, btn, same) { const id = +location.hash.split('/')[2] || 0, e = S.lib[id] || (S.lib[id] = {});
-    if (same) { delete e.s; btn.classList.remove('on'); toast('Removido da sua estante'); } else { e.s = v; toast({ want: 'Na lista Quero ler', reading: 'Marcado como Lendo', read: 'Marcado como lido' }[v]); }
-    $('#when').classList.toggle('open', e.s === 'read'); },
+  demo() {},
+  status(v, btn) { const id = +curRoute()[1] || 0; if (!setStatus(id, v)) btn.classList.remove('on'); $('#when').classList.toggle('open', lib()[id]?.s === 'read'); },
+  qstatus(v, btn) { if (!setStatus(+$('#sheet').dataset.id, v)) btn.classList.remove('on'); },
 };
 app.addEventListener('click', e => {
-  const t = e.target, b = t.closest('button, a, [data-act]'); 
+  const t = e.target, b = t.closest('button, a');
   if (!t.closest('#menu') && !t.closest('[data-act="menu"]') && S.menu) menu(false);
   if (!b) return;
   const s = b.closest('.seg');
-  if (s && b.dataset.v != null) { const same = b.classList.contains('on'); $$('button', s).forEach(x => x.classList.toggle('on', x === b)); SEG[s.dataset.seg]?.(b.dataset.v, b, same && s.dataset.seg === 'status'); thumbs(true); return; }
+  if (s && b.dataset.v != null) { $$('button', s).forEach(x => x.classList.toggle('on', x === b)); SEG[s.dataset.seg]?.(b.dataset.v, b); after(true); return; }
   if (b.dataset.toast) return toast(b.dataset.toast);
   if (b.dataset.theme) return theme(b.dataset.theme);
-  if (b.dataset.filter) { S.filter = b.dataset.filter; $('#results').innerHTML = V.results(); return; }
+  if (b.dataset.quick) return quick(+b.dataset.quick);
+  if (b.dataset.filter) { S.filter = b.dataset.filter; $('#results').innerHTML = V.results(); return after(false); }
   if (b.dataset.way) { S.way = b.dataset.way; $$('.way').forEach(w => w.classList.toggle('on', w === b)); $('#wayBody').innerHTML = V.way(); return; }
-  if (b.hasAttribute('data-pick')) { b.classList.toggle('on'); $('#npick').textContent = $$('.pick.on').length; return; }
-  if (b.hasAttribute('data-swapbtn')) { b.classList.toggle('on'); toast(b.classList.contains('on') ? 'Você segue Ana' : 'Deixou de seguir'); return; }
+  if (b.dataset.pick) { b.classList.toggle('on'); $('#npick').textContent = $$('.pick.on').length; return; }
+  if (b.dataset.follow) { b.classList.toggle('on'); return toast(b.classList.contains('on') ? `Você segue ${first(b.dataset.follow)}` : 'Deixou de seguir'); }
   if (b.dataset.ask) { const k = b.dataset.ask, bk = B[b.dataset.book];
-    return sheet(`<div class="ctx">${cover(bk, 'span')}<p>Perguntar a ${first(k)}<span>sobre ${esc(bk.t)}</span></p></div><textarea placeholder="O que você quer saber?"></textarea><button class="btn block" data-act="sendask"><span class="swap"><span class="a">Enviar pergunta</span><span class="b">${ico('check')}Enviada</span></span></button>`); }
+    sheet(`<div class="ctx">${av(k, 42)}<p>Perguntar a ${first(k)}<span>sobre ${esc(bk.t)} · leu em março de 2026</span></p></div><textarea placeholder="O que você quer saber?"></textarea><button class="btn block accent" data-act="sendask"><span class="swap"><span class="a">Enviar pergunta</span><span class="b">${ico('check')}Enviada</span></span></button>`);
+    if (matchMedia('(hover: hover)').matches) setTimeout(() => $('#sheet textarea')?.focus(), 250); return; }
   const a = b.dataset.act;
   if (a === 'menu') return menu(!S.menu);
   if (a === 'demo') return b.classList.toggle('on');
   if (a === 'exp') return b.closest('.exp').classList.toggle('open');
-  if (a === 'own') { const id = +location.hash.split('/')[2] || 0, en = S.lib[id] || (S.lib[id] = {}); en.o = !en.o; b.classList.toggle('on', en.o); return toast(en.o ? 'Está na sua estante' : 'Tirado da sua estante'); }
+  if (a === 'own') return b.classList.toggle('on', setOwned(+curRoute()[1] || 0));
+  if (a === 'qown') return b.classList.toggle('on', setOwned(+b.dataset.id));
+  if (a === 'closesheet') return closeSheet();
   if (a === 'drop') { S.importing = true; return route(); }
   if (a === 'reimport') { S.importing = false; return route(); }
-  if (a === 'doimport') { const n = $$('.pick.on').length; S.importing = false; location.hash = '#/biblioteca'; return setTimeout(() => toast(n + ' livros adicionados'), 350); }
-  if (a === 'sendask') { b.classList.add('done'); return setTimeout(() => { closeSheet(); location.hash = '#/conversas/1'; }, 800); }
+  if (a === 'doimport') { const ids = $$('.pick.on').map(p => +p.dataset.pick), L = lib(); ids.forEach((id, i) => L[id] = L[id] || (i % 3 ? { s: 'read' } : { o: 1 })); S.importing = false; S.tab = 'read'; location.hash = '#/biblioteca'; return setTimeout(() => toast(ids.length + ' livros adicionados'), 350); }
+  if (a === 'sendask') { b.classList.add('done'); return setTimeout(() => { location.hash = '#/conversas/1'; }, 800); }
 });
 app.addEventListener('submit', e => { e.preventDefault();
   if (e.target.id === 'loginForm') return void (location.hash = '#/inicio');
   if (e.target.id === 'composer') { const i = $('input', e.target), v = i.value.trim(); if (!v) return; S.chat.push(['eu', v]); i.value = '';
-    const m = $('#msgs'); $('.stamp', m)?.remove(); m.insertAdjacentHTML('beforeend', `<div class="msg me">${esc(v)}</div><span class="stamp">enviando</span>`); m.scrollTop = 1e6;
-    const s = $('.send', e.target); s.classList.remove('go'); void s.offsetWidth; s.classList.add('go');
+    const m = $('#msgs'); $('.stamp', m)?.remove(); m.insertAdjacentHTML('beforeend', `<div class="msg me new">${esc(v)}</div><span class="stamp">enviando</span>`); m.scrollTop = 1e6;
     setTimeout(() => { const st = $('.stamp', m); if (st) st.innerHTML = ico('check') + 'enviada'; }, 700); } });
 $('#veil').onclick = closeSheet;
 
-/* dock: busca e ampliação ao passar o cursor */
+/* dock */
 $('.dock [data-r="buscar"]').onclick = () => location.hash = '#/buscar';
-$('#qclose').onclick = () => { S.q = ''; q.value = ''; history.length > 1 ? history.back() : (location.hash = '#/inicio'); };
-q.oninput = () => { S.q = q.value; const r = $('#results'); if (r) r.innerHTML = V.results(); };
-addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); location.hash = '#/buscar'; } if (e.key === 'Escape') { if ($('#sheet').classList.contains('open')) closeSheet(); else if (dock.classList.contains('search')) $('#qclose').click(); } });
+$('#qclose').onclick = () => { if (q.value) { S.q = q.value = ''; q.oninput(); q.focus(); } else location.hash = '#/inicio'; };
+q.oninput = () => { S.q = q.value; const r = $('#results'); if (r) { r.innerHTML = V.results(); after(false); } };
+addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); location.hash = '#/buscar'; } if (e.key === 'Escape') { if ($('#sheet').classList.contains('open')) closeSheet(); else if (dock.classList.contains('search')) location.hash = '#/inicio'; } });
 const items = $$('.dock .items .d');
-$('.dock .items').onpointermove = e => { if (e.pointerType !== 'mouse') return; items.forEach(d => { const r = d.getBoundingClientRect(), dist = Math.abs(e.clientX - (r.left + r.width / 2)); d.style.transform = `scale(${1 + .26 * Math.max(0, 1 - dist / 96)})`; }); };
+$('.dock .items').onpointermove = e => { if (e.pointerType !== 'mouse') return; items.forEach(d => { const r = d.getBoundingClientRect(), dist = Math.abs(e.clientX - (r.left + r.width / 2)); d.style.transform = `scale(${1 + .16 * Math.max(0, 1 - dist / 90)})`; }); };
 $('.dock .items').onpointerleave = () => items.forEach(d => d.style.transform = '');
 
 /* controles da proposta */
-$('#themeTog').onclick = e => e.target.dataset.v && theme(e.target.dataset.v);
-$('#viewTog').onclick = e => { const v = e.target.dataset.v; if (!v) return; S.view = v; $('#stage').dataset.view = v; $$('#viewTog button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); setTimeout(() => thumbs(false), 380); };
-addEventListener('hashchange', route); addEventListener('resize', () => thumbs(false));
+const tog = (id, fn) => $(id).onclick = e => { const v = e.target.dataset.v; if (!v) return; $$(id + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); fn(v); };
+tog('#themeTog', theme);
+tog('#viewTog', v => { S.view = v; $('#stage').dataset.view = v; setTimeout(() => after(false), 380); });
+tog('#stateTog', v => { S.fresh = v === 'fresh'; S.mine = {}; S.q = ''; S.filter = 'all'; S.tab = 'read'; S.importing = false; route(); });
+addEventListener('hashchange', route); addEventListener('resize', () => after(false));
 if (matchMedia('(prefers-color-scheme: dark)').matches) theme('dark');
-document.fonts?.ready.then(() => thumbs(false));
+document.fonts?.ready.then(() => after(false));
 route();
 </script>
 </body>
