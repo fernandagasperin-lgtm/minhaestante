@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { rpc, type BookInput, type CatalogHit, type Person, type Status, type WorkPage } from '../lib/api';
 import { cleanIsbn, displayCover, displayTitle, hasGoogle, lookupIsbn, searchExternal } from '../lib/books';
-import { Avatars, Cover, ErrorNote, FollowButton, Icon, Loading, Mark, namesOf, PersonRow, SHORT_LABEL, useMedia } from '../components/ui';
+import { Avatars, Cover, ErrorNote, FollowButton, Icon, Loading, Mark, namesOf, PersonRow, SHORT_LABEL } from '../components/ui';
 
 function useDebounced<T>(value: T, ms: number) {
   const [v, setV] = useState(value);
@@ -151,7 +151,6 @@ function People({ q }: { q: string }) {
 
 export default function Search() {
   const [params, setParams] = useSearchParams();
-  const wide = useMedia('(min-width: 721px)');
   const tab = params.get('aba') === 'pessoas' ? 'pessoas' : 'livros';
   const q = params.get('q') ?? '';
   const set = (next: { q?: string; aba?: string }) => {
@@ -169,8 +168,7 @@ export default function Search() {
           <button className={`chip ${tab === 'pessoas' ? 'on' : ''}`} aria-pressed={tab === 'pessoas'} onClick={() => set({ aba: 'pessoas' })}>Pessoas</button>
         </div>
       </div>
-      {/* No computador o campo é o próprio dock; no celular fica aqui em cima, longe do teclado. */}
-      {!wide && (
+      {(
         <div className="searchbar">
           <Icon name="search" />
           <input type="search" value={q} onChange={(e) => set({ q: e.target.value })} autoFocus enterKeyHint="search"

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { rpc, type Patch, type Person, type Status, type WorkCard } from '../lib/api';
+import { rpc, type Entry, type Patch, type Person, type Status, type WorkCard } from '../lib/api';
 
 /* Ícones de traço único, no estilo Lucide (licença ISC). */
 export const ICONS = {
@@ -33,6 +33,13 @@ export const ICONS = {
   eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   eyeoff: 'M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.9M6.5 6.6A16.6 16.6 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4.6-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2',
   merge: 'M6 4v6a6 6 0 0 0 6 6h6M14 12l4 4-4 4M6 4v16',
+  book: 'M12 7v14 M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z',
+  calendar: 'M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
+  target: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  flag: 'M4 22V4 M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1',
+  star: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
+  trash: 'M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
+  next: 'M9 18l6-6-6-6',
 } as const;
 export type IconName = keyof typeof ICONS;
 
@@ -398,3 +405,63 @@ export const timeAgo = (iso: string) => {
   if (min < 43200) return `há ${Math.round(min / 1440)} d`;
   return new Date(iso).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
 };
+
+/* ---------- progresso de leitura ---------- */
+export const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+export const shortDate = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return `${pad(d)}/${pad(m)}/${y}`; };
+export const dayMonth = (iso: string) => { const [, m, d] = iso.split('-').map(Number); return `${d} de ${MONTHS[m - 1]}`; };
+export const MONTH_NAMES = MONTHS;
+/** Quanto do livro já foi lido, de 0 a 100; nulo quando ainda não sabemos o total de páginas. */
+export function percentOf(e: Pick<Entry, 'page_now' | 'pages_total' | 'unit' | 'status'>) {
+  if (e.status === 'read') return 100;
+  if (e.unit === 'percent') return Math.min(100, e.page_now);
+  return e.pages_total ? Math.min(100, Math.round((e.page_now * 100) / e.pages_total)) : null;
+}
+export function progressLabel(e: Pick<Entry, 'page_now' | 'pages_total' | 'unit' | 'status'>) {
+  const p = percentOf(e);
+  if (e.unit === 'percent') return `${p}% lido`;
+  if (e.pages_total) return `Página ${e.page_now} de ${e.pages_total} · ${p}%`;
+  return e.page_now > 0 ? `Página ${e.page_now}` : 'Ainda sem registro';
+}
+/** Barra de progresso; com `steps`, vira uma barra segmentada (uma casa por livro, por dia…). */
+export function Bar({ value, total, steps, label }: { value: number; total: number; steps?: boolean; label?: string }) {
+  const done = Math.max(0, Math.min(value, total));
+  if (steps && total <= 31) {
+    return (
+      <div className="bar steps" role="img" aria-label={label ?? `${value} de ${total}`}>
+        {Array.from({ length: total }, (_, i) => <i key={i} className={i < done ? 'on' : ''} />)}
+      </div>
+    );
+  }
+  return <div className="bar" role="img" aria-label={label ?? `${value} de ${total}`}><i style={{ width: `${total ? (done * 100) / total : 0}%` }} /></div>;
+}
+
+/** Abre "Registrar leitura" de qualquer lugar do app; com `workId`, já no livro certo. */
+export const openLog = (workId?: string) => window.dispatchEvent(new CustomEvent('coale:log', { detail: workId ?? null }));
+
+/** Monta um link para compartilhar (desafio, clube) que também serve de convite para quem ainda não tem conta. */
+export async function shareLink(param: 'desafio' | 'clube', code: string, title: string, text: string) {
+  try {
+    const invite = await rpc<string | null>('invite_code').catch(() => null);
+    const url = `${window.location.origin}${import.meta.env.BASE_URL}?${invite ? `convite=${encodeURIComponent(invite)}&` : ''}${param}=${encodeURIComponent(code)}`;
+    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+      try { await navigator.share({ title, text, url }); return; } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') return;
+      }
+    }
+    await navigator.clipboard.writeText(url);
+    toast('Link copiado');
+  } catch {
+    toast('Não foi possível gerar o link agora');
+  }
+}
+
+/** Escolher um livro da minha estante (para metas, desafios e clubes). */
+export function WorkPicker({ entries, value, onChange }: { entries: Entry[]; value: string; onChange: (id: string) => void }) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label="Livro">
+      <option value="">Escolha um livro da sua estante</option>
+      {entries.map((e) => <option key={e.work.id} value={e.work.id}>{e.work.title}</option>)}
+    </select>
+  );
+}

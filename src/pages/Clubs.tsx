@@ -1,0 +1,284 @@
+import { useState, type ReactNode } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { rpc, type Club, type ClubRow, type Entry } from '../lib/api';
+import {
+  Avatar, Bar, Cover, ErrorNote, Header, Icon, Loading, Sheet, WorkPicker, firstName, openLog, percentOf, progressLabel, shareLink, shortDate, timeAgo, toast,
+} from '../components/ui';
+
+function ClubForm({ open, edit, onClose }: { open: boolean; edit?: Club; onClose: () => void }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [name, setName] = useState(edit?.name ?? '');
+  const [description, setDescription] = useState(edit?.description ?? '');
+  const save = useMutation({
+    mutationFn: () => rpc<string>('save_club', { p: { ...(edit ? { id: edit.id } : {}), name, description } }),
+    onSuccess: (id) => { toast(edit ? 'Clube atualizado' : 'Clube criado'); qc.invalidateQueries(); onClose(); if (!edit) navigate(`/clube/${id}`); },
+  });
+  return (
+    <Sheet open={open} onClose={onClose} label="Clube">
+      <h2 className="h2">{edit ? 'Editar clube' : 'Criar clube'}</h2>
+      <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        <label className="field">Nome<input value={name} maxLength={80} required autoFocus onChange={(e) => setName(e.target.value)} /></label>
+        <label className="field">Descrição <small className="muted">opcional</small>
+          <textarea value={description} maxLength={500} rows={3} onChange={(e) => setDescription(e.target.value)} />
+        </label>
+        <ErrorNote error={save.error} />
+        <div className="foot">
+          <button type="button" className="btn" onClick={onClose}>Cancelar</button>
+          <button className="btn primary" disabled={save.isPending}>{edit ? 'Salvar' : 'Criar'}</button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
+/** Monograma do clube: enquanto não há imagem, as iniciais sobre a cor da marca. */
+const Mono = ({ name }: { name: string }) => <span className="mono" aria-hidden="true">{name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</span>;
+
+export function ClubsTab() {
+  const list = useQuery({ queryKey: ['clubs'], queryFn: () => rpc<ClubRow[]>('clubs') });
+  const [creating, setCreating] = useState(false);
+  return (
+    <>
+      <div className="tabhead">
+        <p className="muted">Grupos permanentes em torno de um livro e de uma conversa: leitura atual, cronograma, votação da próxima e encontros. Sem competição.</p>
+        <button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" />Criar clube</button>
+      </div>
+      {list.isLoading && <Loading />}
+      <ErrorNote error={list.error} />
+      <div className="cards">
+        {list.data?.map((c) => (
+          <Link key={c.id} to={`/clube/${c.id}`} className="card club">
+            <Mono name={c.name} />
+            <div>
+              <b>{c.name}</b>
+              <small className="muted">{c.count} {c.count === 1 ? 'pessoa' : 'pessoas'}{c.current ? ` · lendo ${c.current.title}` : ''}</small>
+            </div>
+            {c.current && <Cover title={c.current.title} url={c.current.cover_url} size="sm" />}
+          </Link>
+        ))}
+      </div>
+      {list.data?.length === 0 && <p className="muted pad">Você ainda não participa de nenhum clube.</p>}
+      {creating && <ClubForm open onClose={() => setCreating(false)} />}
+    </>
+  );
+}
+
+function Block({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="card" style={{ marginTop: 18 }}>
+      <div className="cardhead"><span className="label">{title}</span>{action}</div>
+      {children}
+    </section>
+  );
+}
+
+export function ClubPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['club', id], queryFn: () => rpc<Club>('get_club', { p_id: id }) });
+  const [sheet, setSheet] = useState<'edit' | 'propose' | 'milestone' | 'meeting' | 'members' | null>(null);
+  const [body, setBody] = useState('');
+  const [spoiler, setSpoiler] = useState('');
+  const [shown, setShown] = useState<Set<string>>(new Set());
+  const [pick, setPick] = useState('');
+  const [ms, setMs] = useState({ label: '', until_page: '', due_on: '' });
+  const [meet, setMeet] = useState({ title: '', starts_at: '', place: '' });
+  const lib = useQuery({ queryKey: ['library', 'me'], queryFn: () => rpc<Entry[]>('library'), enabled: sheet === 'propose' });
+
+  const act = useMutation({
+    mutationFn: ({ fn, args }: { fn: string; args: Record<string, unknown>; done?: string; then?: () => void }) => rpc(fn, args),
+    onSuccess: (_, v) => { if (v.done) toast(v.done); qc.invalidateQueries(); v.then?.(); },
+  });
+  const run = (fn: string, args: Record<string, unknown>, done?: string, then?: () => void) => act.mutate({ fn, args, done, then });
+
+  if (q.isLoading) return <><Header back title="Clube" /><Loading /></>;
+  const c = q.data;
+  if (!c) return <><Header back title="Clube" /><ErrorNote error={q.error} /></>;
+  const admin = c.role === 'admin';
+  const cur = c.current;
+  const close = () => setSheet(null);
+
+  return (
+    <>
+      <Header back title="Clube de leitura" />
+      <div className="detail">
+        <div className="clubhead">
+          <Mono name={c.name} />
+          <div>
+            <h1 className="h1">{c.name}</h1>
+            {c.description && <p className="muted" style={{ marginTop: 6 }}>{c.description}</p>}
+          </div>
+        </div>
+        <div className="chips" style={{ marginTop: 18 }}>
+          <button className="btn" onClick={() => shareLink('clube', c.code, c.name, `Entra no clube de leitura “${c.name}” na coalé:`)}><Icon name="share" />Convidar por link</button>
+          <button className="btn line" onClick={() => setSheet('members')}><Icon name="users" />{c.members.length} {c.members.length === 1 ? 'pessoa' : 'pessoas'}</button>
+          {admin && <button className="btn line" onClick={() => setSheet('edit')}>Editar</button>}
+        </div>
+        <ErrorNote error={act.error} />
+
+        <Block title="Leitura atual" action={admin && cur ? (
+          <button className="more" onClick={() => { if (window.confirm('Encerrar esta leitura e guardá-la no histórico do clube?')) run('club_set_current', { p_club: c.id, p_read: null }, 'Leitura encerrada'); }}>Encerrar</button>
+        ) : undefined}>
+          {!cur && <p className="muted small" style={{ padding: '6px 0' }}>Nenhum livro em andamento. {admin ? 'Escolha um entre os indicados abaixo.' : 'Indique e vote no próximo.'}</p>}
+          {cur && (
+            <>
+              <div className="continue">
+                <Link to={`/obra/${cur.work.id}`} className="cv"><Cover title={cur.work.title} authors={cur.work.authors} url={cur.work.cover_url} /></Link>
+                <div>
+                  <Link to={`/obra/${cur.work.id}`}><h2 className="h2">{cur.work.title}</h2></Link>
+                  <p className="muted small">{cur.work.authors}</p>
+                  {cur.mine && cur.mine.status ? (
+                    <>
+                      <Bar value={percentOf(cur.mine) ?? 0} total={100} />
+                      <p className="small num">{cur.mine.status === 'read' ? 'Você terminou' : progressLabel(cur.mine)}</p>
+                    </>
+                  ) : <p className="small muted" style={{ margin: '10px 0' }}>Você ainda não começou.</p>}
+                  {cur.mine?.status !== 'read' && <button className="btn primary" onClick={() => openLog(cur.work.id)}><Icon name="book" />Registrar leitura</button>}
+                </div>
+              </div>
+              {(cur.milestones.length > 0 || admin) && <div className="sub"><span className="label">Cronograma</span>{admin && <button className="more" onClick={() => setSheet('milestone')}>Adicionar etapa</button>}</div>}
+              {cur.milestones.map((m) => (
+                <div key={m.id} className="line2">
+                  <b>{m.label}</b>
+                  <span className="muted num">{[m.until_page != null && `até a página ${m.until_page}`, m.due_on && shortDate(m.due_on)].filter(Boolean).join(' · ')}</span>
+                  {admin && <button className="iconbtn" aria-label="Apagar etapa" onClick={() => run('club_milestone', { p_club: c.id, p_delete: m.id })}><Icon name="x" /></button>}
+                </div>
+              ))}
+            </>
+          )}
+        </Block>
+
+        <Block title="Próxima leitura" action={<button className="more" onClick={() => setSheet('propose')}>Indicar um livro</button>}>
+          {c.candidates.length === 0 && <p className="muted small" style={{ padding: '6px 0' }}>Ninguém indicou ainda. Indique um livro da sua estante.</p>}
+          {c.candidates.map((k) => (
+            <div key={k.read_id} className="line2">
+              <Link to={`/obra/${k.work.id}`} className="ctx"><Cover title={k.work.title} url={k.work.cover_url} /><p>{k.work.title}<span>{k.work.authors}{k.by ? ` · indicado por ${firstName(k.by)}` : ''}</span></p></Link>
+              <button className={`chip ${k.voted ? 'on' : ''}`} aria-pressed={k.voted} onClick={() => run('club_vote', { p_read: k.read_id, p_on: !k.voted })}>
+                <Icon name="check" />{k.votes} {k.votes === 1 ? 'voto' : 'votos'}
+              </button>
+              {admin && <button className="btn small" onClick={() => run('club_set_current', { p_club: c.id, p_read: k.read_id }, 'Leitura do clube definida')}>Ler este</button>}
+            </div>
+          ))}
+        </Block>
+
+        <Block title="Conversa">
+          <form className="postform" onSubmit={(e) => { e.preventDefault(); if (body.trim()) run('club_post', { p_club: c.id, p_body: body, p_spoiler_page: spoiler ? Number(spoiler) : null }, undefined, () => { setBody(''); setSpoiler(''); }); }}>
+            <textarea value={body} maxLength={2000} rows={2} placeholder="Escreva para o clube" aria-label="Mensagem" onChange={(e) => setBody(e.target.value)} />
+            <div>
+              {cur && (
+                <label className="spoil">Contém spoiler até a página
+                  <input type="number" inputMode="numeric" min={0} value={spoiler} placeholder="—" onChange={(e) => setSpoiler(e.target.value)} />
+                </label>
+              )}
+              <button className="btn primary small" disabled={act.isPending || !body.trim()}>Publicar</button>
+            </div>
+          </form>
+          {c.posts.map((p) => {
+            const hidden = p.hidden && !shown.has(p.id);
+            return (
+              <article key={p.id} className="clubpost">
+                <Avatar person={p.person} size={30} />
+                <div>
+                  <p className="by"><b>{firstName(p.person)}</b><time>{timeAgo(p.at)}</time>
+                    {p.spoiler_page != null && <span className="chip">até a pág. {p.spoiler_page}</span>}
+                    {p.mine || admin ? <button className="more" onClick={() => run('club_delete_post', { p_id: p.id })}>apagar</button> : null}
+                  </p>
+                  {hidden ? (
+                    <button className="veiled" onClick={() => setShown(new Set(shown).add(p.id))}>
+                      Fala do livro até a página {p.spoiler_page}. Você ainda não chegou lá — toque para ler mesmo assim.
+                    </button>
+                  ) : <p className="body">{p.body}</p>}
+                </div>
+              </article>
+            );
+          })}
+        </Block>
+
+        <Block title="Encontros" action={admin ? <button className="more" onClick={() => setSheet('meeting')}>Marcar encontro</button> : undefined}>
+          {c.meetings.length === 0 && <p className="muted small" style={{ padding: '6px 0' }}>Nenhum encontro marcado.</p>}
+          {c.meetings.map((m) => (
+            <div key={m.id} className="line2">
+              <b>{m.title}</b>
+              <span className="muted">
+                {new Date(m.starts_at).toLocaleString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                {m.place && <> · {/^https?:\/\//.test(m.place) ? <a className="link" href={m.place} target="_blank" rel="noreferrer">abrir link</a> : m.place}</>}
+              </span>
+              {admin && <button className="iconbtn" aria-label="Apagar encontro" onClick={() => run('club_meeting', { p_club: c.id, p_delete: m.id })}><Icon name="x" /></button>}
+            </div>
+          ))}
+        </Block>
+
+        {c.history.length > 0 && (
+          <Block title="Já lemos">
+            <div className="covers">
+              {c.history.map((h) => <Link key={h.work.id} to={`/obra/${h.work.id}`} title={h.work.title}><Cover title={h.work.title} url={h.work.cover_url} /></Link>)}
+            </div>
+          </Block>
+        )}
+
+        <button className="btn line danger" style={{ marginTop: 22 }}
+          onClick={() => { if (window.confirm('Sair deste clube?')) run('leave_club', { p_id: c.id }, 'Você saiu do clube', () => navigate('/leituras?aba=clubes', { replace: true })); }}>
+          Sair do clube
+        </button>
+      </div>
+
+      {sheet === 'edit' && <ClubForm open edit={c} onClose={close} />}
+      <Sheet open={sheet === 'members'} onClose={close} label="Participantes">
+        <h2 className="h2">Participantes</h2>
+        <div style={{ marginTop: 10 }}>
+          {c.members.map((m) => (
+            <div key={m.id} className="row">
+              <Link to={`/u/${m.username}`} className="row-main" onClick={close}>
+                <Avatar person={m} />
+                <span><strong>{m.display_name}</strong><small>{m.role === 'admin' ? 'administra' : 'participa'}{m.progress != null ? ` · ${m.progress}% da leitura atual` : ''}</small></span>
+              </Link>
+              {admin && m.role === 'member' && <button className="btn small" onClick={() => run('club_set_role', { p_club: c.id, p_user: m.id, p_role: 'admin' }, 'Agora administra o clube')}>Tornar admin</button>}
+            </div>
+          ))}
+        </div>
+      </Sheet>
+      <Sheet open={sheet === 'propose'} onClose={close} label="Indicar um livro">
+        <h2 className="h2">Indicar um livro</h2>
+        <form onSubmit={(e) => { e.preventDefault(); if (pick) run('club_propose', { p_club: c.id, p_work: pick }, 'Livro indicado', () => { setPick(''); close(); }); }}>
+          {lib.isLoading ? <Loading /> : <WorkPicker entries={lib.data ?? []} value={pick} onChange={setPick} />}
+          <p className="muted small">Não está na sua estante? <Link className="link" to="/buscar" onClick={close}>Busque e adicione</Link> primeiro.</p>
+          <div className="foot">
+            <button type="button" className="btn" onClick={close}>Cancelar</button>
+            <button className="btn primary" disabled={!pick || act.isPending}>Indicar</button>
+          </div>
+        </form>
+      </Sheet>
+      <Sheet open={sheet === 'milestone'} onClose={close} label="Etapa do cronograma">
+        <h2 className="h2">Etapa do cronograma</h2>
+        <form onSubmit={(e) => { e.preventDefault(); run('club_milestone', { p_club: c.id, p: ms }, 'Etapa adicionada', () => { setMs({ label: '', until_page: '', due_on: '' }); close(); }); }}>
+          <label className="field">O que ler<input value={ms.label} maxLength={120} required placeholder="Capítulos 1 a 5" onChange={(e) => setMs({ ...ms, label: e.target.value })} /></label>
+          <div className="two">
+            <label className="field">Até a página<input type="number" inputMode="numeric" min={0} value={ms.until_page} onChange={(e) => setMs({ ...ms, until_page: e.target.value })} /></label>
+            <label className="field">Até o dia<input type="date" value={ms.due_on} onChange={(e) => setMs({ ...ms, due_on: e.target.value })} /></label>
+          </div>
+          <div className="foot">
+            <button type="button" className="btn" onClick={close}>Cancelar</button>
+            <button className="btn primary" disabled={act.isPending}>Adicionar</button>
+          </div>
+        </form>
+      </Sheet>
+      <Sheet open={sheet === 'meeting'} onClose={close} label="Marcar encontro">
+        <h2 className="h2">Marcar encontro</h2>
+        <form onSubmit={(e) => { e.preventDefault(); run('club_meeting', { p_club: c.id, p: { ...meet, starts_at: new Date(meet.starts_at).toISOString() } }, 'Encontro marcado', () => { setMeet({ title: '', starts_at: '', place: '' }); close(); }); }}>
+          <label className="field">Título<input value={meet.title} maxLength={120} required placeholder="Conversa sobre a parte 1" onChange={(e) => setMeet({ ...meet, title: e.target.value })} /></label>
+          <label className="field">Quando<input type="datetime-local" value={meet.starts_at} required onChange={(e) => setMeet({ ...meet, starts_at: e.target.value })} /></label>
+          <label className="field">Onde <small className="muted">endereço ou link da chamada</small>
+            <input value={meet.place} maxLength={300} onChange={(e) => setMeet({ ...meet, place: e.target.value })} />
+          </label>
+          <div className="foot">
+            <button type="button" className="btn" onClick={close}>Cancelar</button>
+            <button className="btn primary" disabled={act.isPending}>Marcar</button>
+          </div>
+        </form>
+      </Sheet>
+    </>
+  );
+}

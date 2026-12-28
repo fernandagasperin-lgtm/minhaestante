@@ -5,8 +5,9 @@ import {
   bookForApi, rpc, STATUS_VERB, type BookInput, type CatalogHit, type Entry, type Friend, type Patch, type WorkPage,
 } from '../lib/api';
 import { cleanIsbn, displayCover, displayTitle } from '../lib/books';
+import { ShelfToggles } from './Library';
 import {
-  Avatar, Avatars, BookActions, Cover, ErrorNote, firstName, formatFinished, Header, Loading, Mark, namesOf, savedMessage, Sheet, toast,
+  Avatar, Avatars, Bar, BookActions, Cover, ErrorNote, firstName, formatFinished, Header, Icon, Loading, Mark, namesOf, openLog, percentOf, progressLabel, savedMessage, Sheet, shortDate, toast, todayIso,
 } from '../components/ui';
 
 const LANG: Record<string, string> = { por: 'português', pt: 'português', eng: 'inglês', en: 'inglês', spa: 'espanhol', es: 'espanhol', ita: 'italiano', it: 'italiano', fre: 'francês', fr: 'francês', ger: 'alemão', de: 'alemão' };
@@ -171,6 +172,53 @@ function Details({ data }: { data: WorkPage }) {
   );
 }
 
+/** Progresso, datas, favorito e estantes: o que é só meu neste livro. */
+function MyReading({ entry }: { entry: Entry }) {
+  const qc = useQueryClient();
+  const [total, setTotal] = useState(entry.pages_total ? String(entry.pages_total) : '');
+  useEffect(() => { setTotal(entry.pages_total ? String(entry.pages_total) : ''); }, [entry.pages_total]);
+  const extra = useMutation({
+    mutationFn: (patch: Record<string, unknown>) => rpc<Entry>('set_entry_extra', { p_work: entry.work.id, p_patch: patch }),
+    onSuccess: (_, patch) => { if ('favorite' in patch) toast(patch.favorite ? 'Nos seus favoritos' : 'Tirado dos favoritos'); qc.invalidateQueries(); },
+  });
+  const reading = entry.status === 'reading';
+  const pct = percentOf(entry);
+  return (
+    <div className="myread">
+      {reading && (
+        <div className="card nowreading">
+          <div className="cardhead"><span className="label">Sua leitura</span><span className="small num">{progressLabel(entry)}</span></div>
+          <Bar value={pct ?? 0} total={100} label={progressLabel(entry)} />
+          <button className="btn primary block" onClick={() => openLog(entry.work.id)}><Icon name="book" />Registrar leitura</button>
+        </div>
+      )}
+      {(reading || entry.status === 'read') && (
+        <div className="dates">
+          <label>Comecei em
+            <input type="date" value={entry.started_on ?? ''} max={todayIso()} disabled={extra.isPending}
+              onChange={(e) => extra.mutate({ started_on: e.target.value })} />
+          </label>
+          {entry.status === 'read' && entry.finished_on && <p>Terminei em <b>{formatFinished(entry.finished_on)}</b></p>}
+          {entry.unit === 'page' && (
+            <label>Páginas da minha edição
+              <input type="number" inputMode="numeric" min={1} max={20000} value={total} placeholder="—" disabled={extra.isPending}
+                onChange={(e) => setTotal(e.target.value)}
+                onBlur={() => { if (total !== String(entry.pages_total ?? '')) extra.mutate({ pages_total: total }); }} />
+            </label>
+          )}
+        </div>
+      )}
+      {entry.started_on && entry.status === 'want' && <p className="muted small">Começou em {shortDate(entry.started_on)}</p>}
+      <div className="chips" style={{ marginTop: 14 }}>
+        <button className={`chip ${entry.favorite ? 'on' : ''}`} aria-pressed={entry.favorite} disabled={extra.isPending}
+          onClick={() => extra.mutate({ favorite: !entry.favorite })}><Icon name="star" />{entry.favorite ? 'Favorito' : 'Marcar como favorito'}</button>
+      </div>
+      <ShelfToggles workId={entry.work.id} />
+      <ErrorNote error={extra.error} />
+    </div>
+  );
+}
+
 export default function Work() {
   const { id } = useParams();
   const location = useLocation();
@@ -243,11 +291,12 @@ export default function Work() {
         <TiltCover title={shown.title} authors={work.authors} url={shown.cover_url} />
         <div className="info">
           <span className="label">{work.authors}{work.year ? ` · ${work.year}` : ''}</span>
-          <h1 className="h1">{shown.title}</h1>
+          <h1 className={`h1 ${shown.title.length > 60 ? 'long' : shown.title.length > 32 ? 'mid' : ''}`}>{shown.title}</h1>
           {work.original_title !== shown.title && <p className="muted small orig">Título original: {work.original_title}</p>}
           <BookActions status={mine?.status ?? null} owned={mine?.owned ?? false} finishedOn={mine?.finished_on ?? null}
             isPrivate={mine?.private ?? false} busy={save.isPending} save={(p) => save.mutate(p)} />
           <ErrorNote error={save.error} />
+          {mine && (mine.status || mine.owned) && <MyReading entry={mine} />}
           <Friends friends={friends} workId={work.id} title={shown.title} />
           <Details data={page.data} />
         </div>

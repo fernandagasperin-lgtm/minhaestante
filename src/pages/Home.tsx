@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { rpc, STATUS_VERB, type Entry, type FeedItem } from '../lib/api';
+import { rpc, STATUS_VERB, type Challenge, type ClubRow, type FeedItem, type Goal, type Overview } from '../lib/api';
 import { useMe } from '../lib/auth';
-import { Avatar, Avatars, Cover, ErrorNote, firstName, Icon, InviteButton, Loading, Mark, namesOf, Slots, timeAgo } from '../components/ui';
+import { Avatar, Avatars, Bar, Cover, ErrorNote, firstName, Icon, InviteButton, Loading, Mark, namesOf, openLog, progressLabel, percentOf, timeAgo, todayIso } from '../components/ui';
+import { ReadingRow } from '../components/Reading';
+import { goalUnit } from './Readings';
 
 const MINE = { read: 'Você também leu', reading: 'Você está lendo', want: 'Está na sua lista' };
 
@@ -10,10 +12,23 @@ export default function Home() {
   const me = useMe();
   const feed = useQuery({ queryKey: ['feed'], queryFn: () => rpc<FeedItem[]>('feed') });
   const items = feed.data ?? [];
-  const quiet = feed.isSuccess && items.length === 0;
-  // Só para escolher o convite certo quando ainda não há atividade.
-  const library = useQuery({ queryKey: ['library', 'me'], queryFn: () => rpc<Entry[]>('library'), enabled: quiet });
-  const hasBooks = (library.data?.length ?? 0) > 0;
+  const year = new Date().getFullYear();
+  const over = useQuery({ queryKey: ['overview', 'me', year], queryFn: () => rpc<Overview | null>('reading_overview', { p_username: null, p_year: year }) });
+  const goals = useQuery({ queryKey: ['goals', 'me'], queryFn: () => rpc<Goal[]>('goals') });
+  const challenges = useQuery({ queryKey: ['challenges'], queryFn: () => rpc<Challenge[]>('challenges') });
+  const clubs = useQuery({ queryKey: ['clubs'], queryFn: () => rpc<ClubRow[]>('clubs') });
+  const reading = over.data?.reading ?? [];
+  const main = reading[0];
+  const goal = goals.data?.find((g) => g.kind === 'books') ?? goals.data?.[0];
+  const today = todayIso();
+  const activeChallenges = (challenges.data ?? []).filter((c) => c.ends_on >= today);
+  // Últimos sete dias, do mais antigo para hoje.
+  const read = new Set(over.data?.days.map((d) => d.d));
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(); d.setDate(d.getDate() - (6 - i));
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return { iso, letter: 'DSTQQSS'[d.getDay()], on: read.has(iso) };
+  });
 
   // Quem está lendo agora: uma pessoa, um livro.
   const now = items.filter((i) => i.status === 'reading').filter((i, n, all) => all.findIndex((x) => x.person.id === i.person.id) === n);
@@ -33,40 +48,101 @@ export default function Home() {
           <span>Ver</span>
         </Link>
       )}
-      {feed.isLoading && <Loading />}
-      <ErrorNote error={feed.error} />
+      <div className="head" style={{ paddingBottom: 18 }}>
+        <h1 className="h1 ed">Olá, {firstName(me)}.</h1>
+      </div>
 
-      {quiet && (
-        <>
-          <div className="head" style={{ paddingBottom: 0 }}>
-            <div>
-              <span className="label">Olá, {firstName(me)}</span>
-              <h1 className="h1" style={{ marginTop: 12 }}>{hasBooks ? 'Agora, chame alguém.' : 'Comece por um livro.'}</h1>
+      <div className="homegrid">
+        <section className="card">
+          <div className="cardhead"><span className="label">Continuar lendo</span><Link to="/biblioteca" className="more">Minha estante</Link></div>
+          {over.isLoading && <Loading />}
+          {over.isSuccess && !main && (
+            <div className="startread">
+              <p className="muted">Escolha um livro e marque como “Lendo”. Cada registro de leitura alimenta seu calendário e suas metas.</p>
+              <div className="chips">
+                <Link to="/buscar" className="btn primary"><Icon name="search" />Buscar um livro</Link>
+                <Link to="/importar" className="btn"><Icon name="upload" />Trazer vários</Link>
+              </div>
             </div>
-          </div>
-          {!hasBooks && <Slots />}
-          <div className="chips" style={{ marginTop: hasBooks ? 26 : 0 }}>
-            {hasBooks ? (
+          )}
+          {main && (
+            <div className="continue">
+              <Link to={`/obra/${main.work.id}`} className="cv"><Cover title={main.work.title} authors={main.work.authors} url={main.work.cover_url} /><i className="ribbon" aria-hidden="true" /></Link>
+              <div>
+                <Link to={`/obra/${main.work.id}`}><h2 className="h2">{main.work.title}</h2></Link>
+                <p className="muted small">{main.work.authors}</p>
+                <Bar value={percentOf(main) ?? 0} total={100} label={progressLabel(main)} />
+                <p className="small num">{progressLabel(main)}</p>
+                <button className="btn primary" onClick={() => openLog(main.work.id)}><Icon name="book" />Registrar leitura</button>
+              </div>
+            </div>
+          )}
+          {reading.slice(1, 4).map((e) => <ReadingRow key={e.work.id} entry={e} onLog={() => openLog(e.work.id)} />)}
+        </section>
+
+        <div className="side">
+          <section className="card">
+            <div className="cardhead"><span className="label">{goal ? goal.name : 'Minha meta'}</span><Link to="/leituras?aba=metas" className="more">Metas</Link></div>
+            {goal ? (
               <>
-                <InviteButton className="btn primary" />
-                <Link to="/buscar?aba=pessoas" className="btn"><Icon name="users" />Encontrar amigos</Link>
-                <Link to="/buscar" className="btn line"><Icon name="plus" />Adicionar um livro</Link>
+                <p className="big"><b className="ed num">{goal.value.toLocaleString('pt-BR')}</b> de {goal.target.toLocaleString('pt-BR')} {goalUnit(goal)}</p>
+                <Bar value={goal.value} total={goal.target} steps={goal.kind === 'books' || goal.kind === 'days_week'} />
               </>
             ) : (
               <>
-                <Link to="/buscar" className="btn primary"><Icon name="search" />Buscar um livro</Link>
-                <Link to="/importar" className="btn"><Icon name="upload" />Trazer vários</Link>
-                <Link to="/buscar?aba=pessoas" className="btn line"><Icon name="users" />Encontrar amigos</Link>
+                <p className="muted small" style={{ margin: '8px 0 14px' }}>Doze livros no ano, vinte páginas por dia: defina do seu jeito.</p>
+                <Link to="/leituras?aba=metas&nova=1" className="btn small"><Icon name="target" />Definir uma meta</Link>
               </>
             )}
+          </section>
+          <section className="card">
+            <div className="cardhead"><span className="label">Esta semana</span><Link to="/leituras" className="more">Calendário</Link></div>
+            <div className="week">
+              {week.map((d) => <span key={d.iso} className={d.on ? 'on' : ''}><i />{d.letter}</span>)}
+            </div>
+          </section>
+        </div>
+      </div>
+
+      {(activeChallenges.length > 0 || (clubs.data?.length ?? 0) > 0) && (
+        <div className="together">
+          {activeChallenges.map((c) => (
+            <Link key={c.id} to={`/desafio/${c.id}`} className="card mini">
+              <span className="label"><Icon name="flag" />Desafio</span>
+              <b>{c.name}</b>
+              <Bar value={c.mine} total={c.target} />
+              <small className="muted num">{c.mine.toLocaleString('pt-BR')} de {c.target.toLocaleString('pt-BR')}</small>
+            </Link>
+          ))}
+          {clubs.data?.map((c) => (
+            <Link key={c.id} to={`/clube/${c.id}`} className="card mini">
+              <span className="label"><Icon name="users" />Clube</span>
+              <b>{c.name}</b>
+              <small className="muted">{c.current ? `Lendo: ${c.current.title}` : `${c.count} ${c.count === 1 ? 'pessoa' : 'pessoas'}`}</small>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      <div className="head" style={{ paddingTop: 34, paddingBottom: 14 }}><h2 className="h1 sm">Entre amigos</h2></div>
+      {feed.isLoading && <Loading />}
+      <ErrorNote error={feed.error} />
+      {feed.isSuccess && items.length === 0 && (
+        <section className="card friendsempty">
+          <div>
+            <h3 className="h2">Encontre seus amigos</h3>
+            <p className="muted">Descubra o que eles estão lendo.</p>
           </div>
-          <p className="muted" style={{ marginTop: 40, maxWidth: '40ch' }}>O que seus amigos lerem aparece aqui.</p>
-        </>
+          <div className="chips">
+            <Link to="/buscar?aba=pessoas" className="btn primary"><Icon name="users" />Encontrar amigos</Link>
+            <InviteButton className="btn" />
+          </div>
+        </section>
       )}
 
       {now.length > 0 && (
         <>
-          <div className="head" style={{ paddingBottom: 10 }}><span className="label">Lendo agora</span></div>
+          <div style={{ padding: '4px 0 10px' }}><span className="label">Lendo agora</span></div>
           <div className="now">
             {now.map((i) => (
               <Link key={i.person.id} className="duo" to={`/obra/${i.work.id}`}>
@@ -83,7 +159,6 @@ export default function Home() {
 
       {posts.length > 0 && (
         <>
-          <div className="head" style={{ paddingTop: now.length ? 8 : 26 }}><h1 className="h1">Entre seus amigos</h1></div>
           <div className="wall">
             {posts.map(({ first, others }) => {
               const read = others.filter((o) => o.status === 'read').map((o) => o.person);

@@ -1,10 +1,11 @@
-import { StrictMode, useEffect, useRef, useState, type ReactNode } from 'react';
+import { StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AuthProvider, queryClient, useAuth, useMe } from './lib/auth';
-import { supabase } from './lib/api';
-import { Avatar, Icon, Lettering, Toaster, useMedia, type IconName, InviteButton } from './components/ui';
+import { rpc, supabase, type Challenge } from './lib/api';
+import { Avatar, ErrorNote, Icon, Lettering, Sheet, Toaster, firstName, toast, type IconName, InviteButton } from './components/ui';
+import { LogHost } from './components/Reading';
 import './styles.css';
 import Login, { InviteGate } from './pages/Login';
 import Home from './pages/Home';
@@ -20,10 +21,64 @@ import Scan from './pages/Scan';
 import Shelf from './pages/Shelf';
 import Admin from './pages/Admin';
 import Privacy from './pages/Privacy';
+import Readings from './pages/Readings';
+import { ChallengePage } from './pages/Challenges';
+import { ClubPage } from './pages/Clubs';
+
+// Link de desafio ou clube: guardamos o código para oferecer a entrada depois do login.
+const JOIN_KEY = 'entrar';
+(() => {
+  const p = new URLSearchParams(window.location.search);
+  const kind = p.get('desafio') ? 'desafio' : p.get('clube') ? 'clube' : null;
+  if (!kind) return;
+  try { localStorage.setItem(JOIN_KEY, JSON.stringify({ kind, code: p.get(kind) })); } catch { /* sem armazenamento */ }
+})();
+
+function JoinGate() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [pending, setPending] = useState<{ kind: 'desafio' | 'clube'; code: string } | null>(() => {
+    try { return JSON.parse(localStorage.getItem(JOIN_KEY) ?? 'null'); } catch { return null; }
+  });
+  const forget = () => { try { localStorage.removeItem(JOIN_KEY); } catch { /* nada */ } setPending(null); };
+  const challenge = pending?.kind === 'desafio';
+  const peek = useQuery({
+    queryKey: ['peek', pending?.kind, pending?.code], enabled: !!pending, retry: false,
+    queryFn: () => rpc<(Pick<Challenge, 'id' | 'name' | 'owner' | 'member' | 'count'>) | null>('peek_invite', { p_kind: challenge ? 'challenge' : 'club', p_code: pending!.code }),
+  });
+  const go = (id: string) => { forget(); navigate(challenge ? `/desafio/${id}` : `/clube/${id}`); };
+  const join = useMutation({
+    mutationFn: () => rpc<string>(challenge ? 'join_challenge' : 'join_club', { p_code: pending!.code }),
+    onSuccess: (id) => { toast(challenge ? 'Você entrou no desafio' : 'Você entrou no clube'); qc.invalidateQueries(); go(id); },
+  });
+  const info = peek.data;
+  useEffect(() => {
+    if (!pending || !peek.isFetched) return;
+    if (!info) forget(); else if (info.member) go(info.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [peek.isFetched, info]);
+  return (
+    <Sheet open={!!pending && !!info && !info.member} onClose={forget} label="Convite">
+      {info && (
+        <>
+          <span className="label">{challenge ? 'Convite para um desafio' : 'Convite para um clube de leitura'}</span>
+          <h2 className="h2" style={{ marginTop: 8 }}>{info.name}</h2>
+          <p className="muted small" style={{ marginTop: 6 }}>Criado por {firstName(info.owner)} · {info.count} {info.count === 1 ? 'pessoa' : 'pessoas'}</p>
+          <ErrorNote error={join.error} />
+          <div className="foot">
+            <button className="btn" onClick={forget}>Agora não</button>
+            <button className="btn primary" disabled={join.isPending} onClick={() => join.mutate()}>Participar</button>
+          </div>
+        </>
+      )}
+    </Sheet>
+  );
+}
 
 const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Início', icon: 'home' },
   { to: '/buscar', label: 'Buscar', icon: 'search' },
+  { to: '/leituras', label: 'Leituras', icon: 'book' },
   { to: '/biblioteca', label: 'Estante', icon: 'library' },
   { to: '/perfil', label: 'Perfil', icon: 'user' },
 ];
@@ -41,22 +96,9 @@ function useTheme(): [Theme, (t: Theme) => void] {
 function Shell({ children }: { children: ReactNode }) {
   const me = useMe();
   const location = useLocation();
-  const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
   const [menu, setMenu] = useState(false);
   const [theme, setTheme] = useTheme();
-  const wide = useMedia('(min-width: 721px)');
-  const field = useRef<HTMLInputElement>(null);
-  // No computador, o dock vira o campo de busca. No celular o campo fica no topo da página, longe do teclado.
-  const searching = wide && location.pathname === '/buscar';
-  const q = params.get('q') ?? '';
-  const setQ = (value: string) => {
-    const p = new URLSearchParams(params);
-    if (value) p.set('q', value); else p.delete('q');
-    setParams(p, { replace: true });
-  };
   useEffect(() => { setMenu(false); }, [location.pathname]);
-  useEffect(() => { if (searching) field.current?.focus(); }, [searching]);
   useEffect(() => {
     if (!menu) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); };
@@ -83,6 +125,10 @@ function Shell({ children }: { children: ReactNode }) {
         </div>
         <hr />
         <Link to="/perfil"><Icon name="user" />Meu perfil</Link>
+        <Link to="/leituras?aba=metas"><Icon name="target" />Metas</Link>
+        <Link to="/leituras?aba=desafios"><Icon name="flag" />Desafios</Link>
+        <Link to="/leituras?aba=clubes"><Icon name="book" />Clubes de leitura</Link>
+        <hr />
         <Link to="/conexoes"><Icon name="users" />Conexões{me.pending_requests > 0 && <b className="count">{me.pending_requests}</b>}</Link>
         <Link to="/conversas"><Icon name="chat" />Conversas{me.unread_messages > 0 && <b className="count">{me.unread_messages}</b>}</Link>
         <InviteButton className="" />
@@ -95,25 +141,17 @@ function Shell({ children }: { children: ReactNode }) {
 
       <main className="page" key={location.pathname}>{children}</main>
 
-      <nav className={`dock ${searching ? 'search' : ''}`} aria-label="Navegação principal">
+      <nav className="dock" aria-label="Navegação principal">
         <div className="items">
           {TABS.map((t) => (
-            <NavLink key={t.to} to={t.to} end={t.to === '/'} className={({ isActive }) => `d ${isActive ? 'on' : ''}`} tabIndex={searching ? -1 : 0}>
+            <NavLink key={t.to} to={t.to} end={t.to === '/'} className={({ isActive }) => `d ${isActive ? 'on' : ''}`}>
               <Icon name={t.icon} /><span>{t.label}</span>
             </NavLink>
           ))}
         </div>
-        <div className="field">
-          <Icon name="search" />
-          <input ref={field} value={q} onChange={(e) => setQ(e.target.value)} tabIndex={searching ? 0 : -1} enterKeyHint="search" autoComplete="off"
-            placeholder={params.get('aba') === 'pessoas' ? 'Nome ou @usuário' : 'Título, autor ou ISBN'} aria-label="Buscar"
-            onKeyDown={(e) => { if (e.key === 'Escape') navigate('/'); }} />
-          <button className="x" tabIndex={searching ? 0 : -1} aria-label={q ? 'Limpar busca' : 'Fechar busca'}
-            onClick={() => { if (q) { setQ(''); field.current?.focus(); } else navigate('/'); }}>
-            <Icon name="x" />
-          </button>
-        </div>
       </nav>
+      <LogHost />
+      <JoinGate />
       <Toaster />
     </div>
   );
@@ -132,6 +170,9 @@ function Routed() {
         <Route path="/" element={<Home />} />
         <Route path="/buscar" element={<Search />} />
         <Route path="/biblioteca" element={<Library />} />
+        <Route path="/leituras" element={<Readings />} />
+        <Route path="/desafio/:id" element={<ChallengePage />} />
+        <Route path="/clube/:id" element={<ClubPage />} />
         <Route path="/perfil" element={<ProfilePage />} />
         <Route path="/u/:username" element={<ProfilePage />} />
         <Route path="/obra/:id" element={<Work />} />

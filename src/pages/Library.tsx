@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { rpc, type Entry, type Patch, type Person, type WorkCard } from '../lib/api';
+import { rpc, type CustomShelf, type Entry, type Patch, type Person, type Visibility, type WorkCard } from '../lib/api';
 import {
-  Avatars, BookActions, Cover, ErrorNote, firstName, Icon, Loading, savedMessage, Seg, Sheet, SHORT_LABEL, Slots, statusIcon, toast,
+  Avatars, BookActions, Cover, ErrorNote, firstName, Icon, Loading, openLog, percentOf, progressLabel, savedMessage, Seg, Sheet, SHORT_LABEL, Slots, statusIcon, toast,
 } from '../components/ui';
 
 export type Shelf = 'read' | 'reading' | 'want' | 'owned';
@@ -17,6 +17,71 @@ const SHELVES: { key: Shelf; label: string }[] = [
 const inShelf = (e: Entry, s: Shelf) => (s === 'owned' ? e.owned : e.status === s);
 
 /** Mudar o estado de leitura ou a posse sem abrir a página do livro. */
+/** Em quais das minhas estantes personalizadas este livro está. */
+export function ShelfToggles({ workId }: { workId: string }) {
+  const qc = useQueryClient();
+  const shelves = useQuery({ queryKey: ['shelves', 'me'], queryFn: () => rpc<CustomShelf[]>('shelves') });
+  const toggle = useMutation({
+    mutationFn: (v: { shelf: string; on: boolean }) => rpc('set_shelf_item', { p_shelf: v.shelf, p_work: workId, p_on: v.on }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['shelves'] }),
+  });
+  if (!shelves.data?.length) return null;
+  return (
+    <div className="chips shelfchips">
+      {shelves.data.map((s) => {
+        const on = s.works.some((w) => w.id === workId);
+        return (
+          <button key={s.id} type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} disabled={toggle.isPending}
+            onClick={() => toggle.mutate({ shelf: s.id, on: !on })}>
+            <Icon name={on ? 'check' : 'plus'} />{s.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ShelfForm({ shelf, onClose }: { shelf: CustomShelf | 'new' | null; onClose: (deleted?: boolean) => void }) {
+  const qc = useQueryClient();
+  const [name, setName] = useState('');
+  const [visibility, setVisibility] = useState<Visibility>('friends');
+  useEffect(() => {
+    if (shelf === 'new') { setName(''); setVisibility('friends'); } else if (shelf) { setName(shelf.name); setVisibility(shelf.visibility); }
+  }, [shelf]);
+  const id = shelf && shelf !== 'new' ? shelf.id : undefined;
+  const save = useMutation({
+    mutationFn: () => rpc('save_shelf', { p_shelf: { ...(id ? { id } : {}), name, visibility } }),
+    onSuccess: () => { toast(id ? 'Estante atualizada' : 'Estante criada'); qc.invalidateQueries({ queryKey: ['shelves'] }); onClose(); },
+  });
+  const remove = useMutation({
+    mutationFn: () => rpc('delete_shelf', { p_id: id }),
+    onSuccess: () => { toast('Estante apagada'); qc.invalidateQueries({ queryKey: ['shelves'] }); onClose(true); },
+  });
+  return (
+    <Sheet open={!!shelf} onClose={() => onClose()} label="Estante">
+      <h2 className="h2">{id ? 'Editar estante' : 'Nova estante'}</h2>
+      <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        <label className="field">Nome<input value={name} maxLength={60} required placeholder="Para reler, Poesia, Emprestados…" onChange={(e) => setName(e.target.value)} /></label>
+        <label className="field">Quem vê
+          <select value={visibility} onChange={(e) => setVisibility(e.target.value as Visibility)}>
+            <option value="private">Só eu</option>
+            <option value="friends">Amigos</option>
+            <option value="public">Todos que veem meu perfil</option>
+          </select>
+        </label>
+        {!id && <p className="muted small">Depois, toque em um livro e escolha a estante.</p>}
+        <ErrorNote error={save.error ?? remove.error} />
+        <div className="foot">
+          {id
+            ? <button type="button" className="btn danger" disabled={remove.isPending} onClick={() => { if (window.confirm('Apagar esta estante? Os livros continuam na sua biblioteca.')) remove.mutate(); }}><Icon name="trash" />Apagar</button>
+            : <button type="button" className="btn" onClick={() => onClose()}>Cancelar</button>}
+          <button className="btn primary" disabled={save.isPending}>Salvar</button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
 function QuickSheet({ work, entry, onClose }: { work: WorkCard | null; entry: Entry | undefined; onClose: () => void }) {
   const qc = useQueryClient();
   const save = useMutation({
@@ -34,6 +99,7 @@ function QuickSheet({ work, entry, onClose }: { work: WorkCard | null; entry: En
           <BookActions status={entry?.status ?? null} owned={entry?.owned ?? false} finishedOn={entry?.finished_on ?? null}
             isPrivate={entry?.private ?? false} busy={save.isPending} save={(p) => save.mutate(p)} />
           <ErrorNote error={save.error} />
+          {entry && <ShelfToggles workId={work.id} />}
           <div className="foot">
             <Link className="btn small" to={`/obra/${work.id}`}>Abrir página do livro</Link>
             <button className="btn small primary" onClick={onClose}>Pronto</button>
@@ -48,14 +114,30 @@ function QuickSheet({ work, entry, onClose }: { work: WorkCard | null; entry: En
  * Categorias + grade de capas. Na minha estante, cada capa tem a ação rápida de estado;
  * na de outra pessoa, os livros em comum vêm antes.
  */
-export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Person, 'id' | 'display_name' | 'avatar_url'> }) {
+type Sort = 'recent' | 'title' | 'author' | 'finished';
+const lastName = (authors: string) => (authors.split(',')[0].trim().split(/\s+/).pop() ?? '').toLowerCase();
+
+export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Person, 'id' | 'username' | 'display_name' | 'avatar_url'> }) {
   const mine = !owner;
   const firstFilled = SHELVES.find((s) => entries.some((e) => inShelf(e, s.key)))?.key ?? 'read';
-  const [picked, setPicked] = useState<Shelf | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [sort, setSort] = useState<Sort>('recent');
+  const [form, setForm] = useState<CustomShelf | 'new' | null>(null);
+  const custom = useQuery({
+    queryKey: ['shelves', owner?.username ?? 'me'],
+    queryFn: () => rpc<CustomShelf[]>('shelves', owner ? { p_username: owner.username } : {}),
+  });
   const [dense, setDense] = useState(false);
   const [quick, setQuick] = useState<WorkCard | null>(null);
   const shelf = picked ?? firstFilled;
-  const list = entries.filter((e) => inShelf(e, shelf));
+  const own = custom.data?.find((s) => `s:${s.id}` === shelf);
+  const base: { work: WorkCard; e?: Entry }[] = own
+    ? own.works.map((w) => ({ work: w, e: entries.find((x) => x.work.id === w.id) }))
+    : entries.filter((e) => inShelf(e, shelf as Shelf)).map((e) => ({ work: e.work, e }));
+  const list = sort === 'recent' ? base : [...base].sort((a, b) =>
+    sort === 'title' ? a.work.title.localeCompare(b.work.title, 'pt')
+      : sort === 'author' ? lastName(a.work.authors).localeCompare(lastName(b.work.authors), 'pt')
+      : (b.e?.finished_on ?? '').localeCompare(a.e?.finished_on ?? ''));
   const common = owner ? entries.filter((e) => e.my_status) : [];
   const relation = (e: Entry) =>
     e.status === 'read' && e.my_status === 'read' ? 'Vocês leram'
@@ -83,34 +165,55 @@ export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Per
       )}
       <div className="shelfbar">
         <Seg className="scrollx" label="Categorias" value={shelf} onChange={setPicked}
-          options={SHELVES.map((s) => ({ value: s.key, label: s.label, count: entries.filter((e) => inShelf(e, s.key)).length }))} />
+          options={[...SHELVES.map((s) => ({ value: s.key as string, label: s.label, count: entries.filter((e) => inShelf(e, s.key)).length })),
+            ...(custom.data ?? []).map((s) => ({ value: `s:${s.id}`, label: s.name, count: s.works.length }))]} />
+        <div className="tools">
+          <select className="sort" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Ordenar">
+            <option value="recent">Recentes</option>
+            <option value="title">Título</option>
+            <option value="author">Autor</option>
+            <option value="finished">Ano de conclusão</option>
+          </select>
         <Seg label="Tamanho das capas" value={dense ? 'dense' : 'cozy'} onChange={(v) => setDense(v === 'dense')}
           options={[{ value: 'cozy', label: <Icon name="grid" />, title: 'Capas grandes' }, { value: 'dense', label: <Icon name="dense" />, title: 'Capas pequenas' }]} />
+        </div>
       </div>
+      {mine && (
+        <div className="shelfnote">
+          {own ? <button className="more" onClick={() => setForm(own)}>Editar “{own.name}”</button> : <span />}
+          <button className="more" onClick={() => setForm('new')}><Icon name="plus" />Nova estante</button>
+        </div>
+      )}
       {list.length === 0 ? <p className="muted pad">Nenhum livro aqui.</p> : (
         <div className={`grid ${dense ? 'dense' : ''}`}>
-          {list.map((e) => (
-            <div key={e.work.id} className="it">
+          {list.map(({ work, e }) => (
+            <div key={work.id} className="it">
               <div className="wrap">
-                <Link to={`/obra/${e.work.id}`}><Cover title={e.work.title} authors={e.work.authors} url={e.work.cover_url} /></Link>
-                {e.status === 'reading' && <i className="ribbon" aria-hidden="true" />}
-                {e.owned && shelf !== 'owned' && <span className="own">tenho</span>}
-                {e.private && <span className="own left"><Icon name="lock" />privado</span>}
-                {mine && (
-                  <button className={`quick ${e.status ? '' : 'none'}`} onClick={() => setQuick(e.work)} aria-label={`Alterar estado de ${e.work.title}`}>
+                <Link to={`/obra/${work.id}`}><Cover title={work.title} authors={work.authors} url={work.cover_url} /></Link>
+                {e?.status === 'reading' && <i className="ribbon" aria-hidden="true" />}
+                {e?.owned && shelf !== 'owned' && <span className="own">tenho</span>}
+                {e?.private && <span className="own left"><Icon name="lock" />privado</span>}
+                {mine && e && (
+                  <button className={`quick ${e.status ? '' : 'none'}`} onClick={() => setQuick(work)} aria-label={`Alterar estado de ${work.title}`}>
                     <Icon name={statusIcon(e.status)} />{e.status && <b>{SHORT_LABEL[e.status]}</b>}
                   </button>
                 )}
               </div>
-              <Link to={`/obra/${e.work.id}`} className="meta">
-                <b>{e.work.title}</b>
-                <span>{owner && e.my_status ? `Você: ${SHORT_LABEL[e.my_status].toLowerCase()}` : e.work.authors}</span>
+              {e?.status === 'reading' && !dense && (
+                mine
+                  ? <button className="prog" onClick={() => openLog(work.id)} aria-label={`Registrar leitura de ${work.title}`}><span className="bar"><i style={{ width: `${percentOf(e) ?? 0}%` }} /></span></button>
+                  : <span className="prog"><span className="bar"><i style={{ width: `${percentOf(e) ?? 0}%` }} /></span></span>
+              )}
+              <Link to={`/obra/${work.id}`} className="meta">
+                <b>{work.title}</b>
+                <span>{owner && e?.my_status ? `Você: ${SHORT_LABEL[e.my_status].toLowerCase()}` : e?.status === 'reading' && (e.page_now > 0) ? progressLabel(e) : work.authors}</span>
               </Link>
             </div>
           ))}
         </div>
       )}
       {mine && <QuickSheet work={quick} entry={entries.find((e) => e.work.id === quick?.id)} onClose={() => setQuick(null)} />}
+      {mine && <ShelfForm shelf={form} onClose={(deleted) => { setForm(null); if (deleted) setPicked(null); }} />}
     </>
   );
 }

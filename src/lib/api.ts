@@ -14,7 +14,7 @@ export type Person = {
 };
 export type Me = Person & {
   bio: string | null; visibility: Visibility; requests_from: 'followers' | 'mutual' | 'nobody'; language: string;
-  is_admin: boolean; pending_requests: number; unread_messages: number;
+  is_admin: boolean; pending_requests: number; unread_messages: number; share_reading: boolean;
 };
 export type Profile = Person & {
   bio: string | null; visibility: Visibility; is_me: boolean; can_view: boolean; can_ask: boolean;
@@ -29,6 +29,38 @@ export type Edition = {
 export type Entry = {
   work: WorkCard; status: Status | null; owned: boolean; finished_on: string | null;
   private: boolean; edition: Edition | null; updated_at: string; my_status?: Status | null;
+  page_now: number; pages_total: number | null; unit: 'page' | 'percent'; started_on: string | null; favorite: boolean;
+};
+export type ReadingLog = { id: string; work: WorkCard | null; logged_on: string; page: number; pages: number; note: string | null };
+export type Overview = {
+  year: number; reading: Entry[]; days: { d: string; pages: number }[]; finished: Entry[]; logs: ReadingLog[] | null;
+};
+export type GoalKind = 'books' | 'pages' | 'days_week' | 'pages_day' | 'work';
+export type Goal = {
+  id: string; name: string; kind: GoalKind; target: number; value: number; work: WorkCard | null;
+  starts_on: string; ends_on: string | null; visibility: Visibility;
+};
+export type CustomShelf = { id: string; name: string; visibility: Visibility; works: WorkCard[] };
+export type ChallengeKind = 'books' | 'pages' | 'days' | 'work';
+export type Challenge = {
+  id: string; name: string; rules: string | null; kind: ChallengeKind; target: number; work: WorkCard | null;
+  starts_on: string; ends_on: string; ranking: boolean; is_owner: boolean; owner: Person; member: boolean; count: number; mine: number;
+  code?: string; members?: (Person & { value: number })[];
+};
+export type ClubRow = { id: string; name: string; description: string | null; count: number; current: WorkCard | null };
+export type Club = {
+  id: string; name: string; description: string | null; code: string; role: 'admin' | 'member';
+  members: (Person & { role: 'admin' | 'member'; progress: number | null })[];
+  current: { read_id: string; work: WorkCard; started_on: string | null; mine: Entry | null;
+    milestones: { id: string; label: string; until_page: number | null; due_on: string | null }[] } | null;
+  candidates: { read_id: string; work: WorkCard; by: Person | null; votes: number; voted: boolean }[];
+  history: { work: WorkCard; finished_on: string | null }[];
+  posts: { id: string; person: Person; mine: boolean; body: string; spoiler_page: number | null; at: string; work: WorkCard | null; hidden: boolean }[];
+  meetings: { id: string; title: string; starts_at: string; place: string | null }[];
+};
+export type ProfileExtras = {
+  share_reading: boolean; read_year: number; favorites: WorkCard[];
+  challenges: { id: string; name: string; member: boolean }[]; clubs: { id: string; name: string; member: boolean }[];
 };
 export type Friend = Person & { status: Status | null; owned: boolean; finished_on: string | null; can_ask: boolean };
 export type WorkPage = {
@@ -71,8 +103,14 @@ const MESSAGES: Record<string, string> = {
   title_required: 'O livro precisa de um título.',
   finished_in_future: 'A data de conclusão não pode estar no futuro.',
   not_allowed: 'Essa pessoa não está recebendo pedidos no momento.',
+  not_yours: 'Você não pode fazer isso aqui.',
   admin_only: 'Apenas administradores.',
   not_in_library: 'Adicione o livro à sua biblioteca primeiro.',
+  invalid_page: 'Confira a página informada.',
+  invalid_goal: 'Confira a quantidade e as datas.',
+  name_required: 'Escreva um nome.',
+  too_many: 'Limite atingido.',
+  not_found: 'Não encontramos. O link pode ter expirado ou você não participa.',
 };
 
 export async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {

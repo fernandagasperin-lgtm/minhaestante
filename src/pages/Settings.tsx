@@ -22,7 +22,7 @@ export default function Settings() {
   const qc = useQueryClient();
   const [form, setForm] = useState({
     display_name: me.display_name, username: me.username, bio: me.bio ?? '',
-    visibility: me.visibility, requests_from: me.requests_from, language: me.language,
+    visibility: me.visibility, requests_from: me.requests_from, language: me.language, share_reading: me.share_reading ?? true,
   });
   const save = useMutation({
     mutationFn: () => rpc<Me>('update_profile', { p_patch: form }),
@@ -61,6 +61,14 @@ export default function Settings() {
               <span><strong>{o.label}</strong><small>{o.hint}</small></span>
             </label>
           ))}
+        </fieldset>
+
+        <fieldset>
+          <legend>Ritmo de leitura</legend>
+          <label className="check tall">
+            <input type="checkbox" checked={form.share_reading} onChange={(e) => set('share_reading', e.target.checked)} />
+            <span><strong>Mostrar meu calendário de leitura</strong><small>Quem vê sua biblioteca também vê os dias em que você leu e os livros do ano. Metas têm visibilidade própria.</small></span>
+          </label>
         </fieldset>
 
         <fieldset>

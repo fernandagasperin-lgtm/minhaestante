@@ -60,7 +60,7 @@ export function InviteGate() {
   }, []);
   return (
     <div className="login">
-      <div className="login-brand"><i className="ribbon" aria-hidden="true" /><Lettering /></div>
+      <div className="login-brand"><i className="ribbon" aria-hidden="true" /><div><Lettering /><p className="slogan">Estantes que se encontram.</p></div></div>
       <form className="form" onSubmit={(e) => { e.preventDefault(); redeem(code); }}>
         <h2>Falta o código de convite</h2>
         <p className="muted small">A coalé está em testes fechados. Para concluir o cadastro, informe o código que você recebeu.</p>
@@ -125,7 +125,7 @@ export default function Login({ recovering }: { recovering: boolean }) {
 
   return (
     <div className="login">
-      <div className="login-brand"><i className="ribbon" aria-hidden="true" /><Lettering /></div>
+      <div className="login-brand"><i className="ribbon" aria-hidden="true" /><div><Lettering /><p className="slogan">Estantes que se encontram.</p></div></div>
       <form onSubmit={submit} className="form">
         {recovering ? (
           <h2>Crie uma nova senha</h2>
