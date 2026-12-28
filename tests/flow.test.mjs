@@ -1,0 +1,255 @@
+// Teste do fluxo completo com vários usuários e configurações de privacidade.
+// Sobe um banco em memória com as migrações reais e fala com ele pelo supabase-js,
+// do mesmo jeito que o site faz.   npm test
+//
+// Para rodar contra um projeto Supabase de testes de verdade:
+//   SUPABASE_URL=... SUPABASE_ANON_KEY=... npm test
+// (com confirmação de e-mail desligada; as verificações que precisam de acesso
+//  direto ao banco são puladas nesse modo).
+
+import { createClient } from '@supabase/supabase-js';
+import { createDb, createServer, asUser, ANON_KEY } from '../dev/server.mjs';
+
+let db = null, server = null;
+let URL_ = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_ANON_KEY;
+if (!URL_) {
+  db = await createDb();
+  server = createServer(db);
+  await new Promise((r) => server.listen(0, r));
+  URL_ = `http://localhost:${server.address().port}`;
+  KEY = ANON_KEY;
+}
+
+let passed = 0, failed = 0, section = '';
+const group = (name) => { section = name; console.log(`\n${name}`); };
+function check(name, cond, extra) {
+  if (cond) { passed++; console.log(`  ok   ${name}`); }
+  else { failed++; console.log(`  FALHOU ${name}${extra !== undefined ? ' → ' + JSON.stringify(extra) : ''}`); }
+}
+const eq = (name, got, want) => check(name, JSON.stringify(got) === JSON.stringify(want), { got, want });
+
+const run = Date.now().toString(36);
+const client = () => createClient(URL_, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+async function signUp(name, username, mail = username) {
+  const c = client();
+  const { data, error } = await c.auth.signUp({
+    email: `${mail}.${run}@teste.local`, password: 'senha-de-teste-123',
+    options: { data: { display_name: name, username } },
+  });
+  if (error) throw new Error(`cadastro de ${name}: ${error.message}`);
+  const call = async (fn, args) => {
+    const { data, error } = await c.rpc(fn, args);
+    if (error) throw new Error(error.message);
+    return data;
+  };
+  const fails = async (fn, args) => {
+    const { error } = await c.rpc(fn, args);
+    return error ? error.message : null;
+  };
+  const me = await call('me');
+  return { id: data.user.id, username: me.username, call, fails, c };
+}
+
+// ------------------------------------------------------------------
+group('1. Cadastro e perfis');
+const ana = await signUp('Ana Lima', 'ana');
+const bruno = await signUp('Bruno Reis', 'bruno');
+const carla = await signUp('Carla Dias', 'carla');
+const davi = await signUp('Davi Luz', 'davi');
+const ana2 = await signUp('Ana Souza', 'ana', 'ana.souza');
+check('perfil criado no cadastro', (await ana.call('me')).display_name === 'Ana Lima');
+check('username repetido ganha sufixo', ana2.username !== ana.username && ana2.username.startsWith('ana'), ana2.username);
+eq('perfil novo nasce "só amigos"', (await ana.call('me')).visibility, 'friends');
+check('username em uso é recusado', /username_taken/.test(await davi.fails('update_profile', { p_patch: { username: bruno.username } })));
+check('visibilidade inválida é recusada', /invalid_profile/.test(await davi.fails('update_profile', { p_patch: { visibility: 'todos' } })));
+
+await ana.call('update_profile', { p_patch: { visibility: 'public', bio: 'Leio de tudo.' } });
+await carla.call('update_profile', { p_patch: { visibility: 'private' } });
+// Bruno fica no padrão: só amigos aprovados.
+
+group('2. Acesso sem login e acesso direto às tabelas');
+const anon = client();
+check('anônimo não chama me()', !!(await anon.rpc('me')).error);
+check('anônimo não busca pessoas', !!(await anon.rpc('search_people', { p_q: 'ana' })).error);
+if (db) {
+  const tables = ['profiles', 'follows', 'works', 'editions', 'library_entries', 'conversations', 'messages', 'merge_suggestions'];
+  for (const who of [davi.id, null]) {
+    let blocked = 0;
+    for (const t of tables) {
+      try { await asUser(db, who, (tx) => tx.query(`select * from public.${t} limit 1`)); }
+      catch (e) { if (/permission denied/.test(e.message)) blocked++; }
+    }
+    eq(`${who ? 'usuário logado' : 'anônimo'} não lê nenhuma tabela diretamente`, blocked, tables.length);
+  }
+  let wrote = true;
+  try { await asUser(db, davi.id, (tx) => tx.query(`update public.profiles set is_admin = true where id = $1`, [davi.id])); }
+  catch { wrote = false; }
+  check('usuário não consegue se tornar administrador', !wrote);
+  let helper = true;
+  try { await asUser(db, davi.id, (tx) => tx.query(`select app.can_view($1, $2)`, [ana.id, bruno.id])); }
+  catch { helper = false; }
+  check('funções auxiliares (schema app) não são chamáveis pelo cliente', !helper);
+}
+
+group('3. Encontrar pessoas e seguir');
+const found = await davi.call('search_people', { p_q: 'bruno' });
+check('busca encontra pelo nome', found.length === 1 && found[0].username === bruno.username);
+check('busca ignora acento e caixa', (await davi.call('search_people', { p_q: 'ANA' })).length === 2);
+eq('seguir perfil público é aceito na hora', await davi.call('follow', { p_user: ana.id }), 'accepted');
+eq('seguir perfil "só amigos" vira solicitação', await davi.call('follow', { p_user: bruno.id }), 'pending');
+eq('seguir perfil privado vira solicitação', await davi.call('follow', { p_user: carla.id }), 'pending');
+check('não dá para seguir a si mesmo', /cannot_follow_self/.test(await davi.fails('follow', { p_user: davi.id })));
+eq('Bruno vê 1 solicitação pendente', (await bruno.call('me')).pending_requests, 1);
+eq('a solicitação aparece nas conexões dele', (await bruno.call('connections')).requests.map((p) => p.username), [davi.username]);
+
+// ------------------------------------------------------------------
+group('4. Biblioteca: obra x edição');
+const CEM = { title: 'Cien años de soledad', authors: 'Gabriel García Márquez', year: 1967, ol_work_key: 'OL274505W',
+  cover_url: 'https://covers.openlibrary.org/b/id/12627383-M.jpg' };
+const cemPt = { ...CEM, isbn13: '9788501110367', ol_edition_key: 'OL35663961M', edition_title: 'Cem Anos De Solidão', language: 'por', publisher: 'Record' };
+const cemEn = { ...CEM, isbn13: '9780060883287', ol_edition_key: 'OL7284957M', edition_title: 'One Hundred Years of Solitude', language: 'eng' };
+
+const a1 = await ana.call('add_book', { p_book: cemPt, p_patch: { status: 'read', finished_on: '2026-03-10', owned: true } });
+const b1 = await bruno.call('add_book', { p_book: cemEn, p_patch: { status: 'reading' } });
+eq('edições em idiomas diferentes caem na MESMA obra', a1.work.id, b1.work.id);
+eq('Ana vê o título da edição dela', a1.work.title, 'Cem Anos De Solidão');
+eq('Bruno vê o título da edição dele', b1.work.title, 'One Hundred Years of Solitude');
+eq('data de conclusão gravada', a1.finished_on, '2026-03-10');
+
+const noEd = await carla.call('add_book', { p_book: CEM, p_patch: { status: 'want' } });
+check('registrar sem edição funciona (edição é opcional)', noEd.work.id === a1.work.id && noEd.edition === null);
+
+const m1 = await ana.call('add_book', { p_book: { title: 'O Livro Raro', authors: 'Fulano de Tal' }, p_patch: { status: 'read' } });
+const m2 = await bruno.call('add_book', { p_book: { title: 'O Livro Raro', authors: 'Fulano de Tal' }, p_patch: { owned: true } });
+check('cadastro manual funciona sem nenhuma API externa', !!m1.work.id);
+check('títulos iguais NÃO são unidos automaticamente', m1.work.id !== m2.work.id);
+check('livro sem título é recusado', /title_required/.test(await ana.fails('add_book', { p_book: { authors: 'X' }, p_patch: { status: 'read' } })));
+
+group('5. Status de leitura e posse são independentes');
+const W = a1.work.id;
+let e = await davi.call('save_entry', { p_work: W, p_patch: { owned: true } });
+check('tenho, sem status de leitura', e.owned === true && e.status === null);
+e = await davi.call('save_entry', { p_work: W, p_patch: { status: 'want' } });
+check('quero ler + tenho', e.owned === true && e.status === 'want');
+e = await davi.call('save_entry', { p_work: W, p_patch: { status: 'read', finished_on: '2026-11-02' } });
+eq('lido com data', [e.status, e.finished_on], ['read', '2026-11-02']);
+e = await davi.call('save_entry', { p_work: W, p_patch: { status: 'reading' } });
+eq('voltar para "lendo" limpa a data', [e.status, e.finished_on], ['reading', null]);
+e = await davi.call('save_entry', { p_work: W, p_patch: { status: 'read' } });
+eq('lido sem data (data é opcional)', [e.status, e.finished_on], ['read', null]);
+e = await davi.call('save_entry', { p_work: W, p_patch: { status: null } });
+check('tirar o status mantém a posse', e.owned === true && e.status === null);
+e = await davi.call('save_entry', { p_work: W, p_patch: { owned: false } });
+check('sem status e sem posse, sai da biblioteca', e === null && (await davi.call('library')).length === 0);
+check('status inválido é recusado', /invalid_status/.test(await davi.fails('save_entry', { p_work: W, p_patch: { status: 'abandonei' } })));
+check('data no futuro é recusada', /finished_in_future/.test(await davi.fails('save_entry', { p_work: W, p_patch: { status: 'read', finished_on: '2999-01-01' } })));
+
+// ------------------------------------------------------------------
+group('6. Privacidade da biblioteca');
+eq('Davi vê a biblioteca da Ana (pública)', (await davi.call('library', { p_username: ana.username })).length, 2);
+eq('Davi NÃO vê a do Bruno antes da aprovação', await davi.call('library', { p_username: bruno.username }), null);
+check('perfil do Bruno aparece, mas sem contagens', (await davi.call('get_profile', { p_username: bruno.username })).counts === null);
+await bruno.call('respond_follow', { p_follower: davi.id, p_accept: true });
+eq('depois de aprovado, vê', (await davi.call('library', { p_username: bruno.username })).length, 2);
+await carla.call('respond_follow', { p_follower: davi.id, p_accept: true });
+eq('perfil privado não mostra nada nem para seguidor aprovado', await davi.call('library', { p_username: carla.username }), null);
+eq('quem não segue não vê perfil "só amigos"', await ana2.call('library', { p_username: bruno.username }), null);
+eq('quem não segue vê perfil público', (await ana2.call('library', { p_username: ana.username })).length, 2);
+
+await bruno.call('save_entry', { p_work: m2.work.id, p_patch: { private: true } });
+eq('livro marcado como privado some para os outros', (await davi.call('library', { p_username: bruno.username })).length, 1);
+eq('...mas continua na biblioteca do dono', (await bruno.call('library')).length, 2);
+
+group('7. Página da obra: quais amigos leram');
+let work = await davi.call('get_work', { p_work: W });
+eq('Davi vê Ana (leu) e Bruno (lendo); Carla (privada) não aparece',
+  work.friends.map((f) => [f.username, f.status]).sort(), [[ana.username, 'read'], [bruno.username, 'reading']]);
+eq('a obra lista as duas edições', work.editions.map((x) => x.language).sort(), ['eng', 'por']);
+eq('quem não segue ninguém não vê amigos', (await ana2.call('get_work', { p_work: W })).friends, []);
+eq('livro privado do Bruno não aparece na página da obra', (await davi.call('get_work', { p_work: m2.work.id })).friends, []);
+await davi.call('save_entry', { p_work: W, p_patch: { status: 'want' } });
+const inCommon = (await davi.call('library', { p_username: ana.username })).filter((x) => x.my_status);
+eq('livros em comum com a Ana', inCommon.map((x) => x.my_status), ['want']);
+
+group('8. Busca no catálogo local');
+const titles = async (u, q) => (await u.call('search_catalog', { p_q: q })).map((w) => w.id);
+check('acha pelo título sem acento', (await titles(davi, 'cem anos solidao')).includes(W));
+check('acha pelo título da edição em inglês', (await titles(davi, 'hundred years solitude')).includes(W));
+check('acha pelo autor', (await titles(davi, 'garcia marquez')).includes(W));
+check('acha pelo ISBN', (await titles(davi, '978-85-01-11036-7')).includes(W));
+eq('resultado diz quantos amigos têm o livro', (await davi.call('search_catalog', { p_q: 'solidao' }))[0].friends, 2);
+const match = await davi.call('match_catalog', { p_items: [{ ol_work_key: 'OL274505W' }, { isbn13: '9780060883287' }, { ol_work_key: 'OL999W' }] });
+check('resultados externos são reconhecidos por identificador', match[0]?.work_id === W && match[1]?.work_id === W && match[2] === null, match);
+
+// ------------------------------------------------------------------
+group('9. Feed');
+let feed = await davi.call('feed');
+check('feed traz atividades de Ana e Bruno', feed.some((f) => f.person.username === ana.username) && feed.some((f) => f.person.username === bruno.username));
+check('feed não traz nada da Carla (privada)', !feed.some((f) => f.person.username === carla.username));
+check('feed não traz o livro privado do Bruno', !feed.some((f) => f.work.id === m2.work.id));
+eq('quem não segue ninguém tem feed vazio', await ana2.call('feed'), []);
+
+group('10. Pedir opinião a um amigo');
+check('Ana só aceita pedidos de quem ela também segue (padrão)', /not_allowed/.test(await davi.fails('ask_friend', { p_work: W, p_to: ana.id, p_body: 'Vale a pena?' })));
+await ana.call('update_profile', { p_patch: { requests_from: 'followers' } });
+check('a página da obra passa a mostrar que pode perguntar', (await davi.call('get_work', { p_work: W })).friends.find((f) => f.username === ana.username).can_ask);
+const conv = await davi.call('ask_friend', { p_work: W, p_to: ana.id, p_body: 'Vale a pena? Estou em dúvida.' });
+check('pedido enviado', !!conv);
+eq('Ana tem 1 mensagem não lida', (await ana.call('me')).unread_messages, 1);
+const list = await ana.call('list_conversations');
+check('conversa aparece ligada ao livro e à pessoa', list[0].work.id === W && list[0].person.username === davi.username && list[0].unread === 1);
+await ana.call('open_conversation', { p_id: conv });
+eq('abrir a conversa marca como lida', (await ana.call('me')).unread_messages, 0);
+await ana.call('send_message', { p_conversation: conv, p_body: 'Vale muito. Leia sem pressa.' });
+const thread = await davi.call('open_conversation', { p_id: conv });
+eq('Davi lê a resposta', thread.messages.map((m) => m.mine), [true, false]);
+check('quem não participa não abre a conversa', /not_allowed/.test(await bruno.fails('open_conversation', { p_id: conv })));
+check('quem não participa não escreve nela', /not_allowed/.test(await bruno.fails('send_message', { p_conversation: conv, p_body: 'oi' })));
+check('não dá para pedir opinião a perfil privado', /not_allowed/.test(await davi.fails('ask_friend', { p_work: W, p_to: carla.id, p_body: 'E aí?' })));
+await carla.call('update_profile', { p_patch: { visibility: 'friends', requests_from: 'nobody' } });
+check('nem a quem desligou os pedidos', /not_allowed/.test(await davi.fails('ask_friend', { p_work: W, p_to: carla.id, p_body: 'E aí?' })));
+check('nem sobre um livro que o amigo não tem', /not_allowed/.test(await davi.fails('ask_friend', { p_work: m1.work.id, p_to: bruno.id, p_body: 'E aí?' })));
+check('estranho não consegue pedir', /not_allowed/.test(await ana2.fails('ask_friend', { p_work: W, p_to: ana.id, p_body: 'oi' })));
+
+// ------------------------------------------------------------------
+group('11. Importação em lote');
+const imp = await ana2.call('import_books', { p_items: [
+  { book: { title: 'Dom Casmurro', authors: 'Machado de Assis', isbn13: '9788535910663' }, patch: { status: 'read' } },
+  { book: { title: 'Grande Sertão: Veredas', authors: 'João Guimarães Rosa' }, patch: { owned: true } },
+  { book: { authors: 'Sem Título' }, patch: { status: 'read' } },
+  { book: cemPt, patch: { status: 'want' } },
+] });
+eq('3 importados, 1 recusado, sem derrubar o lote', [imp.imported, imp.failed.length, imp.failed[0].index], [3, 1, 2]);
+check('livro importado caiu na obra já existente', (await ana2.call('library')).some((x) => x.work.id === W));
+await davi.call('follow', { p_user: ana2.id });
+await ana2.call('update_profile', { p_patch: { visibility: 'public' } });
+eq('tornar o perfil público aprova as solicitações pendentes', (await davi.call('get_profile', { p_username: ana2.username })).i_follow, 'accepted');
+check('importação não inunda o feed dos amigos', !(await davi.call('feed')).some((f) => f.person.username === ana2.username));
+
+group('12. Duplicatas: sugerir e unificar');
+await davi.call('suggest_merge', { p_a: m1.work.id, p_b: m2.work.id });
+check('usuário comum não unifica', /admin_only/.test(await davi.fails('merge_works', { p_from: m2.work.id, p_into: m1.work.id })));
+check('usuário comum não vê a fila de sugestões', /admin_only/.test(await davi.fails('list_merges')));
+if (db) {
+  await db.query('update public.profiles set is_admin = true where id = $1', [ana.id]);
+  await ana.call('add_book', { p_book: { work_id: m2.work.id }, p_patch: { owned: true } }); // Ana tem as duas
+  eq('administradora vê a sugestão', (await ana.call('list_merges')).length, 1);
+  await ana.call('merge_works', { p_from: m2.work.id, p_into: m1.work.id });
+  const anaLib = (await ana.call('library')).filter((x) => x.work.title === 'O Livro Raro');
+  eq('quem tinha as duas fica com um registro, somando as informações', anaLib.map((x) => [x.status, x.owned]), [['read', true]]);
+  const brunoLib = (await bruno.call('library')).find((x) => x.work.title === 'O Livro Raro');
+  check('a biblioteca do Bruno foi preservada e aponta para a obra unificada', brunoLib?.work.id === m1.work.id && brunoLib.owned && brunoLib.private);
+  eq('o endereço antigo da obra continua funcionando', (await bruno.call('get_work', { p_work: m2.work.id })).work.id, m1.work.id);
+  eq('fila de sugestões esvaziou', (await ana.call('list_merges')).length, 0);
+}
+
+group('13. Deixar de seguir');
+await davi.call('unfollow', { p_user: bruno.id });
+eq('biblioteca do Bruno volta a ficar fechada', await davi.call('library', { p_username: bruno.username }), null);
+check('e ele some do feed', !(await davi.call('feed')).some((f) => f.person.username === bruno.username));
+await ana.call('remove_follower', { p_user: davi.id });
+eq('Ana removeu Davi dos seguidores', (await davi.call('get_profile', { p_username: ana.username })).i_follow, null);
+
+console.log(`\n${passed} verificações passaram, ${failed} falharam.`);
+server?.close();
+process.exit(failed ? 1 : 0);
