@@ -272,7 +272,56 @@ export function FollowButton({ person }: { person: Person }) {
   );
 }
 
-const today = () => new Date().toLocaleDateString('sv-SE');
+
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Quando terminei: basta o ano; mês e dia são opcionais. O banco guarda uma data inteira,
+ * então "só o ano" vira 1º de janeiro e "ano e mês" vira o dia 1º — e é assim que lemos de volta.
+ */
+export function finishedParts(iso: string | null) {
+  if (!iso) return { y: 0, m: 0, d: 0 };
+  const [y, m, d] = iso.split('-').map(Number);
+  if (m === 1 && d === 1) return { y, m: 0, d: 0 };
+  return { y, m, d: d === 1 ? 0 : d };
+}
+export function formatFinished(iso: string) {
+  const { y, m } = finishedParts(iso);
+  return m ? `${MONTHS[m - 1]} de ${y}` : String(y);
+}
+
+function FinishedDate({ value, busy, save }: { value: string | null; busy: boolean; save: (v: string | null) => void }) {
+  const { y, m, d } = finishedParts(value);
+  const now = new Date();
+  const thisYear = now.getFullYear();
+  const maxMonth = y === thisYear ? now.getMonth() + 1 : 12;
+  const maxDay = m ? Math.min(new Date(y, m, 0).getDate(), y === thisYear && m === now.getMonth() + 1 ? now.getDate() : 31) : 0;
+  const set = (ny: number, nm: number, nd: number) => save(ny ? `${ny}-${pad(nm || 1)}-${pad(nm ? nd || 1 : 1)}` : null);
+  return (
+    <div className="finished">
+      <span>Terminei em</span>
+      <select value={y || ''} disabled={busy} aria-label="Ano em que terminei"
+        onChange={(e) => { const ny = Number(e.target.value); set(ny, ny === thisYear && m > now.getMonth() + 1 ? 0 : m, 0); }}>
+        <option value="">ano</option>
+        {Array.from({ length: thisYear - 1939 }, (_, i) => thisYear - i).map((n) => <option key={n} value={n}>{n}</option>)}
+      </select>
+      {y > 0 && (
+        <select value={m || ''} disabled={busy} aria-label="Mês (opcional)" onChange={(e) => set(y, Number(e.target.value), 0)}>
+          <option value="">mês</option>
+          {MONTHS.slice(0, maxMonth).map((name, i) => <option key={name} value={i + 1}>{name}</option>)}
+        </select>
+      )}
+      {m > 0 && (
+        <select value={d || ''} disabled={busy} aria-label="Dia (opcional)" onChange={(e) => set(y, m, Number(e.target.value))}>
+          <option value="">dia</option>
+          {Array.from({ length: maxDay - 1 }, (_, i) => i + 2).map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      )}
+      <small>{y ? 'mês e dia opcionais' : 'opcional'}</small>
+    </div>
+  );
+}
 
 /**
  * O gesto central do app: dizer em um toque que li, estou lendo ou quero ler,
@@ -294,15 +343,7 @@ export function BookActions({ status, owned, finishedOn, isPrivate, save, busy }
           <span className="box"><Icon name="check" /></span>Tenho
         </label>
       </div>
-      {status === 'read' && (
-        <div className="finished">
-          <span>Terminei em</span>
-          <input type="date" value={finishedOn ?? ''} max={today()} disabled={busy} aria-label="Data de conclusão"
-            onChange={(e) => save({ finished_on: e.target.value || null })} />
-          {!finishedOn && <button className="link" disabled={busy} onClick={() => save({ finished_on: today() })}>hoje</button>}
-          <small>opcional</small>
-        </div>
-      )}
+      {status === 'read' && <FinishedDate value={finishedOn} busy={busy} save={(v) => save({ finished_on: v })} />}
       {inLibrary && (
         <label className={`toggle quiet ${isPrivate ? 'on' : ''}`}>
           <input type="checkbox" checked={isPrivate} disabled={busy} onChange={(e) => save({ private: e.target.checked })} />
@@ -329,6 +370,3 @@ export const timeAgo = (iso: string) => {
   if (min < 43200) return `há ${Math.round(min / 1440)} d`;
   return new Date(iso).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
 };
-
-export const formatMonth = (iso: string) =>
-  new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });

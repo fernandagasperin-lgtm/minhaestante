@@ -141,11 +141,60 @@ function collapse(books: BookInput[]): BookInput[] {
   return out;
 }
 
+// A busca da Open Library, quando não conhece o título, devolve livros que só citam as
+// palavras em algum lugar do texto. Só vale o resultado em que as palavras da busca
+// aparecem no título (da obra ou da edição) ou no autor.
+const STOP = new Set(['das', 'dos', 'uma', 'uns', 'que', 'com', 'por', 'para', 'the', 'and', 'los', 'las', 'del']);
+const keywords = (q: string) => plain(q).split(' ').filter((w) => (w.length >= 3 || /^\d+$/.test(w)) && !STOP.has(w));
+function relevant(q: string, texts: (string | null | undefined)[]) {
+  const words = keywords(q);
+  if (!words.length) return true;
+  const hay = ' ' + texts.map((t) => plain(t ?? '')).join(' ');
+  return words.filter((w) => hay.includes(' ' + w)).length >= Math.ceil(words.length * 0.6);
+}
+const relevantBook = (q: string, b: BookInput) => relevant(q, [b.title, b.edition_title, b.authors]);
+
+// ---------- Wikidata ----------
+// Ponte para livros traduzidos: a Open Library muitas vezes só conhece o título original.
+// A Wikidata sabe o título em português e aponta a obra; os dados do livro continuam vindo
+// da Open Library. Gratuita, sem chave.
+const WD = 'https://www.wikidata.org/w/api.php?format=json&origin=*';
+type WdClaim = { mainsnak?: { datavalue?: { value?: unknown } } };
+async function viaWikidata(q: string): Promise<BookInput[]> {
+  const found = await fetch(`${WD}&action=query&generator=search&gsrlimit=4&prop=entityterms&wbetlanguage=pt&gsrsearch=${encodeURIComponent(q)}`);
+  if (!found.ok) return [];
+  const pages = Object.values((await found.json()).query?.pages ?? {}) as { title: string; index: number; entityterms?: { label?: string[]; alias?: string[] } }[];
+  const hits = pages.sort((x, y) => x.index - y.index)
+    .map((p) => ({ id: p.title, label: p.entityterms?.label?.[0] ?? '', names: [...(p.entityterms?.label ?? []), ...(p.entityterms?.alias ?? [])] }))
+    .filter((h) => h.label && h.names.some((n) => relevant(q, [n])))
+    .slice(0, 2);
+  if (!hits.length) return [];
+  const res = await fetch(`${WD}&action=wbgetentities&props=claims&ids=${hits.map((h) => h.id).join('|')}`);
+  if (!res.ok) return [];
+  const entities = (await res.json()).entities ?? {};
+  const out: BookInput[] = [];
+  for (const h of hits) {
+    const claims = (entities[h.id]?.claims ?? {}) as Record<string, WdClaim[]>;
+    const olKey = claims.P648?.map((c) => c.mainsnak?.datavalue?.value).find((v): v is string => typeof v === 'string' && /^OL\d+W$/.test(v));
+    const original = (claims.P1476?.[0]?.mainsnak?.datavalue?.value as { text?: string } | undefined)?.text;
+    let doc: OlDoc | undefined;
+    if (olKey) doc = (await olSearch(`key:/works/${olKey}`, 1))[0];
+    else if (original) doc = (await olSearch(original, 5)).find((d) => relevant(original, [d.title]) && d.author_name?.length);
+    if (!doc) continue;
+    const book = fromOl(doc);
+    // O título que a pessoa procurou é o que ela vê; a edição da Open Library pode ser de outro idioma.
+    out.push({ ...book, title: h.label, cover_url: book.cover_url ?? book.edition_cover_url ?? null,
+      edition_title: null, edition_cover_url: null, ol_edition_key: null, isbn13: null, language: null, publisher: null });
+  }
+  return out;
+}
+
 /** Busca externa por texto livre (título e/ou autor). */
 export async function searchExternal(q: string): Promise<BookInput[]> {
   const docs = await olSearch(q, 20);
-  const books = collapse(docs.map(fromOl)).slice(0, 8);
-  if (books.length < 3 && hasGoogle) books.push(...(await googleSearch(q, 8)));
+  const books = collapse(docs.map(fromOl).filter((b) => relevantBook(q, b))).slice(0, 8);
+  if (books.length === 0) books.push(...(await viaWikidata(q).catch(() => [])));
+  if (books.length < 3 && hasGoogle) books.push(...(await googleSearch(q, 8)).filter((b) => relevantBook(q, b)));
   return books;
 }
 
@@ -184,8 +233,9 @@ export async function lookupIsbns(isbns: string[], onProgress?: (done: number) =
 
 /** Melhor palpite para "título autor" — usado no cadastro em lote e na foto da estante. */
 export async function guessBook(text: string): Promise<BookInput | null> {
-  const docs = await olSearch(text, 1);
-  return docs[0] ? fromOl(docs[0]) : null;
+  const docs = await olSearch(text, 3);
+  const book = docs.map(fromOl).find((b) => relevantBook(text, b));
+  return book ?? null;
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

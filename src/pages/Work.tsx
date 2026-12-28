@@ -6,7 +6,7 @@ import {
 } from '../lib/api';
 import { cleanIsbn, displayCover, displayTitle } from '../lib/books';
 import {
-  Avatar, Avatars, BookActions, Cover, ErrorNote, firstName, formatMonth, Header, Loading, Mark, namesOf, savedMessage, Sheet, toast,
+  Avatar, Avatars, BookActions, Cover, ErrorNote, firstName, formatFinished, Header, Loading, Mark, namesOf, savedMessage, Sheet, toast,
 } from '../components/ui';
 
 const LANG: Record<string, string> = { por: 'português', pt: 'português', eng: 'inglês', en: 'inglês', spa: 'espanhol', es: 'espanhol', ita: 'italiano', it: 'italiano', fre: 'francês', fr: 'francês', ger: 'alemão', de: 'alemão' };
@@ -14,7 +14,7 @@ const lang = (l: string | null) => (l ? LANG[l] ?? l : null);
 
 function friendLine(f: Friend) {
   const parts: string[] = [];
-  if (f.status) parts.push(f.status === 'read' && f.finished_on ? `leu em ${formatMonth(f.finished_on)}` : STATUS_VERB[f.status]);
+  if (f.status) parts.push(f.status === 'read' && f.finished_on ? `leu em ${formatFinished(f.finished_on)}` : STATUS_VERB[f.status]);
   if (f.owned) parts.push('tem o livro');
   return parts.join(' · ');
 }
