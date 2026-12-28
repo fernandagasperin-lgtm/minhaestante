@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { rpc, type Entry, type Goal, type GoalKind, type Overview, type ReadingLog, type Visibility } from '../lib/api';
+import { rpc, type Entry, type Goal, type GoalHistory, type GoalKind, type Overview, type ReadingLog, type Visibility } from '../lib/api';
 import { useMe } from '../lib/auth';
-import { Bar, ErrorNote, Icon, Loading, Seg, Sheet, WorkPicker, dayMonth, firstName, openLog, shortDate, toast, todayIso } from '../components/ui';
+import { Bar, Cover, ErrorNote, Icon, Loading, Seg, Sheet, WorkPicker, dayMonth, firstName, openLog, shortDate, toast, todayIso } from '../components/ui';
 import { ReadingCalendar, ReadingRow } from '../components/Reading';
 import { ChallengesTab } from './Challenges';
 import { ClubsTab } from './Clubs';
@@ -33,11 +33,11 @@ function defaults(kind: GoalKind): Draft {
   return { ...base, name: '', target: '100' };
 }
 
-function GoalSheet({ goal, onClose }: { goal: Goal | 'new' | null; onClose: () => void }) {
+function GoalSheet({ goal, onClose }: { goal: Goal | GoalKind | null; onClose: () => void }) {
   const qc = useQueryClient();
   const [d, setD] = useState<Draft>(defaults('books'));
   useEffect(() => {
-    if (goal === 'new') setD(defaults('books'));
+    if (typeof goal === 'string') setD(defaults(goal));
     else if (goal) setD({ id: goal.id, kind: goal.kind, name: goal.name, target: String(goal.target), work_id: goal.work?.id ?? '',
       starts_on: goal.starts_on, ends_on: goal.ends_on ?? '', visibility: goal.visibility });
   }, [goal]);
@@ -104,41 +104,117 @@ function GoalSheet({ goal, onClose }: { goal: Goal | 'new' | null; onClose: () =
   );
 }
 
-export function GoalCard({ goal, onEdit }: { goal: Goal; onEdit?: () => void }) {
+const dayMs = 86400000;
+const daysLeft = (iso: string) => Math.round((Date.parse(iso) - Date.parse(todayIso())) / dayMs);
+
+/** O ritmo que falta para cumprir a meta, em uma frase. */
+export function pace(g: Goal): string | null {
+  const left = g.target - g.value;
+  if (left <= 0) return null;
+  if (g.kind === 'days_week') return `${left === 1 ? 'Falta 1 dia' : `Faltam ${left} dias`} nesta semana`;
+  if (g.kind === 'pages_day') return `${left === 1 ? 'Falta 1 página' : `Faltam ${left} páginas`} hoje`;
+  if (!g.ends_on) return null;
+  if (g.ends_on < todayIso()) return null;
+  const from = g.starts_on > todayIso() ? g.starts_on : todayIso();
+  const days = Math.round((Date.parse(g.ends_on) - Date.parse(from)) / dayMs) + 1;
+  if (g.kind === 'pages') return `${Math.ceil(left / days).toLocaleString('pt-BR')} páginas por dia`;
+  if (g.kind === 'work') return `${Math.ceil(left / days)}% do livro por dia`;
+  const each = days / left;
+  if (each >= 14) return `1 livro a cada ${Math.floor(each / 7)} semanas`;
+  if (each >= 2) return `1 livro a cada ${Math.floor(each)} dias`;
+  return `${left} ${left === 1 ? 'livro' : 'livros'} até o prazo`;
+}
+
+function deadline(g: Goal) {
+  if (g.starts_on > todayIso()) return `começa em ${shortDate(g.starts_on)}`;
+  if (!g.ends_on) return 'sem prazo';
+  const n = daysLeft(g.ends_on);
+  if (n < 0) return `encerrou em ${shortDate(g.ends_on)}`;
+  return n === 0 ? 'termina hoje' : `até ${shortDate(g.ends_on)} · ${n === 1 ? 'falta 1 dia' : `faltam ${n} dias`}`;
+}
+
+export function GoalCard({ goal, onOpen }: { goal: Goal; onOpen?: () => void }) {
   const done = goal.value >= goal.target;
-  return (
-    <article className={`card goal ${done ? 'done' : ''}`}>
-      <div className="cardhead">
-        <b>{goal.name}</b>
-        {onEdit && <button className="more" onClick={onEdit}>Editar</button>}
-      </div>
+  const rhythm = pace(goal);
+  const inner = (
+    <>
+      <div className="cardhead"><b>{goal.name}</b>{done && <span className="muted small">cumprida</span>}</div>
       <p className="big"><b className="ed num">{goal.value.toLocaleString('pt-BR')}</b> de {goal.target.toLocaleString('pt-BR')} {goalUnit(goal)}</p>
       <Bar value={goal.value} total={goal.target} steps={goal.kind === 'books' || goal.kind === 'days_week'} />
-      <small className="muted">
-        {done ? 'Meta cumprida · ' : ''}
-        {goal.starts_on > todayIso() ? `começa em ${shortDate(goal.starts_on)} · ` : ''}
-        {goal.ends_on ? `até ${shortDate(goal.ends_on)}` : 'sem prazo'}
-        {onEdit && ` · ${VISIBILITY_LABEL[goal.visibility].toLowerCase()}`}
-      </small>
-    </article>
+      <small className="muted">{rhythm && <span className="pace">{rhythm}</span>}{deadline(goal)}</small>
+    </>
+  );
+  return onOpen
+    ? <button className={`card goal ${done ? 'done' : ''}`} onClick={onOpen}>{inner}</button>
+    : <article className={`card goal ${done ? 'done' : ''}`}>{inner}</article>;
+}
+
+/** Uma meta por dentro: progresso, prazo, ritmo e o que já contou. */
+function GoalDetail({ goal, onClose, onEdit }: { goal: Goal | null; onClose: () => void; onEdit: (g: Goal) => void }) {
+  const hist = useQuery({ queryKey: ['goal', goal?.id, 'history'], queryFn: () => rpc<GoalHistory>('goal_history', { p_id: goal!.id }), enabled: !!goal });
+  const g = hist.data?.goal ?? goal;
+  const days = hist.data?.days ?? [];
+  const books = hist.data?.books ?? [];
+  return (
+    <Sheet open={!!goal} onClose={onClose} label="Meta">
+      {g && (
+        <>
+          <h2 className="h2">{g.name}</h2>
+          <p className="big" style={{ marginTop: 14 }}><b className="ed num">{g.value.toLocaleString('pt-BR')}</b> de {g.target.toLocaleString('pt-BR')} {goalUnit(g)}</p>
+          <Bar value={g.value} total={g.target} steps={g.kind === 'books' || g.kind === 'days_week'} />
+          <div className="facts">
+            <p><span>Prazo</span>{deadline(g)}</p>
+            <p><span>Ritmo necessário</span>{g.value >= g.target ? 'Meta cumprida' : pace(g) ?? 'Livre, sem prazo'}</p>
+            <p><span>Desde</span>{shortDate(g.starts_on)}</p>
+            <p><span>Quem vê</span>{VISIBILITY_LABEL[g.visibility]}</p>
+          </div>
+          <div className="hist">
+            <span className="label">Histórico</span>
+            {hist.isLoading && <Loading />}
+            <ErrorNote error={hist.error} />
+            {hist.isSuccess && days.length === 0 && books.length === 0 && <p className="muted small" style={{ padding: '10px 0' }}>Nada contou ainda para esta meta.</p>}
+            {days.map((d) => <div key={d.d}><b>{dayMonth(d.d)}</b><span className="num">{d.pages > 0 ? `${d.pages.toLocaleString('pt-BR')} ${d.pages === 1 ? 'página' : 'páginas'}` : 'leitura registrada'}</span></div>)}
+            {books.map((b) => (
+              <div key={b.work.id}>
+                <Link to={`/obra/${b.work.id}`} className="ctx" onClick={onClose}><Cover title={b.work.title} authors={b.work.authors} url={b.work.cover_url} /><p>{b.work.title}<span>{b.work.authors}</span></p></Link>
+                <span className="num">{shortDate(b.finished_on)}</span>
+              </div>
+            ))}
+          </div>
+          <div className="foot">
+            <button className="btn" onClick={() => onEdit(g)}>Editar</button>
+            <button className="btn primary" onClick={() => { onClose(); openLog(g.work?.id); }}><Icon name="book" />Registrar leitura</button>
+          </div>
+        </>
+      )}
+    </Sheet>
   );
 }
 
 function Goals({ startNew }: { startNew: boolean }) {
   const goals = useQuery({ queryKey: ['goals', 'me'], queryFn: () => rpc<Goal[]>('goals') });
-  const [editing, setEditing] = useState<Goal | 'new' | null>(startNew ? 'new' : null);
+  const [editing, setEditing] = useState<Goal | GoalKind | null>(startNew ? 'books' : null);
+  const [open, setOpen] = useState<Goal | null>(null);
+  const none = goals.data?.length === 0;
   return (
     <>
-      <div className="tabhead">
-        <p className="muted">Várias metas ao mesmo tempo, cada uma do seu jeito. Um único registro de leitura alimenta todas.</p>
-        <button className="btn primary" onClick={() => setEditing('new')}><Icon name="plus" />Nova meta</button>
-      </div>
+      {!none && (
+        <div className="tabhead">
+          <button className="btn primary" onClick={() => setEditing('books')}><Icon name="plus" />Nova meta</button>
+        </div>
+      )}
       {goals.isLoading && <Loading />}
       <ErrorNote error={goals.error} />
+      {none && (
+        <div className="suggest">
+          <p>Comece por uma destas. Dá para ter várias ao mesmo tempo.</p>
+          {KINDS.map((k) => <button key={k.value} onClick={() => setEditing(k.value)}>{k.hint}<small>{k.label}</small></button>)}
+        </div>
+      )}
       <div className="cards">
-        {goals.data?.map((g) => <GoalCard key={g.id} goal={g} onEdit={() => setEditing(g)} />)}
+        {goals.data?.map((g) => <GoalCard key={g.id} goal={g} onOpen={() => setOpen(g)} />)}
       </div>
-      {goals.data?.length === 0 && <p className="muted pad">Nenhuma meta ainda.</p>}
+      <GoalDetail goal={open} onClose={() => setOpen(null)} onEdit={(g) => { setOpen(null); setEditing(g); }} />
       <GoalSheet goal={editing} onClose={() => setEditing(null)} />
     </>
   );
@@ -194,9 +270,9 @@ function Overview_() {
           )}
           {reading.map((e) => <ReadingRow key={e.work.id} entry={e} onLog={() => openLog(e.work.id)} />)}
         </section>
-        <section className="card" style={{ marginTop: 18 }}>
+        <section className="card" style={{ marginTop: 40 }}>
           <div className="cardhead"><span className="label">Registros recentes</span></div>
-          {logs.length === 0 && <p className="muted small" style={{ padding: '8px 0' }}>Seus registros de leitura aparecem aqui, e você pode corrigi-los quando quiser.</p>}
+          {logs.length === 0 && <p className="muted small" style={{ padding: '8px 0' }}>Nenhum registro ainda. <button className="link" onClick={() => openLog()}>Registrar leitura</button></p>}
           {logs.map((l) => (
             <button key={l.id} className="logrow" onClick={() => setFix(l)}>
               <time className="num">{dayMonth(l.logged_on)}</time>
@@ -223,9 +299,6 @@ export default function Readings() {
         <div>
           <span className="label">Seu ritmo</span>
           <h1 className="h1" style={{ marginTop: 10 }}>Leituras</h1>
-        </div>
-        <div className="head-action">
-          <button className="btn primary" onClick={() => openLog()}><Icon name="book" />Registrar leitura</button>
         </div>
       </div>
       <div className="shelfbar">

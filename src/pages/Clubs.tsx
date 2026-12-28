@@ -11,8 +11,9 @@ function ClubForm({ open, edit, onClose }: { open: boolean; edit?: Club; onClose
   const navigate = useNavigate();
   const [name, setName] = useState(edit?.name ?? '');
   const [description, setDescription] = useState(edit?.description ?? '');
+  const [visibility, setVisibility] = useState<'private' | 'public'>(edit?.visibility ?? 'private');
   const save = useMutation({
-    mutationFn: () => rpc<string>('save_club', { p: { ...(edit ? { id: edit.id } : {}), name, description } }),
+    mutationFn: () => rpc<string>('save_club', { p: { ...(edit ? { id: edit.id } : {}), name, description, visibility } }),
     onSuccess: (id) => { toast(edit ? 'Clube atualizado' : 'Clube criado'); qc.invalidateQueries(); onClose(); if (!edit) navigate(`/clube/${id}`); },
   });
   return (
@@ -22,6 +23,12 @@ function ClubForm({ open, edit, onClose }: { open: boolean; edit?: Club; onClose
         <label className="field">Nome<input value={name} maxLength={80} required autoFocus onChange={(e) => setName(e.target.value)} /></label>
         <label className="field">Descrição <small className="muted">opcional</small>
           <textarea value={description} maxLength={500} rows={3} onChange={(e) => setDescription(e.target.value)} />
+        </label>
+        <label className="field">Quem pode entrar
+          <select value={visibility} onChange={(e) => setVisibility(e.target.value as 'private' | 'public')}>
+            <option value="private">Só quem recebe o link de convite</option>
+            <option value="public">Qualquer pessoa da coalé (aparece em “Clubes abertos”)</option>
+          </select>
         </label>
         <ErrorNote error={save.error} />
         <div className="foot">
@@ -37,16 +44,32 @@ function ClubForm({ open, edit, onClose }: { open: boolean; edit?: Club; onClose
 const Mono = ({ name }: { name: string }) => <span className="mono" aria-hidden="true">{name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</span>;
 
 export function ClubsTab() {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
   const list = useQuery({ queryKey: ['clubs'], queryFn: () => rpc<ClubRow[]>('clubs') });
+  const open = useQuery({ queryKey: ['clubs', 'open'], queryFn: () => rpc<ClubRow[]>('discover_clubs') });
   const [creating, setCreating] = useState(false);
+  const join = useMutation({
+    mutationFn: (id: string) => rpc<string>('join_public_club', { p_id: id }),
+    onSuccess: (id) => { toast('Você entrou no clube'); qc.invalidateQueries(); navigate(`/clube/${id}`); },
+  });
+  const none = list.data?.length === 0;
   return (
     <>
-      <div className="tabhead">
-        <p className="muted">Grupos permanentes em torno de um livro e de uma conversa: leitura atual, cronograma, votação da próxima e encontros. Sem competição.</p>
-        <button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" />Criar clube</button>
-      </div>
+      {!none && (
+        <div className="tabhead">
+          <button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" />Criar clube</button>
+        </div>
+      )}
       {list.isLoading && <Loading />}
-      <ErrorNote error={list.error} />
+      <ErrorNote error={list.error ?? join.error} />
+      {none && (
+        <div className="suggest">
+          <p>Um clube reúne um grupo em torno de um livro por vez.</p>
+          <button onClick={() => setCreating(true)}>Criar um clube e convidar por link<Icon name="next" /></button>
+          {(open.data?.length ?? 0) > 0 && <a href="#abertos">Entrar em um clube aberto<small>{open.data!.length} {open.data!.length === 1 ? 'disponível' : 'disponíveis'}</small></a>}
+        </div>
+      )}
       <div className="cards">
         {list.data?.map((c) => (
           <Link key={c.id} to={`/clube/${c.id}`} className="card club">
@@ -55,11 +78,24 @@ export function ClubsTab() {
               <b>{c.name}</b>
               <small className="muted">{c.count} {c.count === 1 ? 'pessoa' : 'pessoas'}{c.current ? ` · lendo ${c.current.title}` : ''}</small>
             </div>
-            {c.current && <Cover title={c.current.title} url={c.current.cover_url} size="sm" />}
+            {c.current && <Cover title={c.current.title} authors={c.current.authors} url={c.current.cover_url} size="sm" />}
           </Link>
         ))}
       </div>
-      {list.data?.length === 0 && <p className="muted pad">Você ainda não participa de nenhum clube.</p>}
+      {(open.data?.length ?? 0) > 0 && (
+        <section className="sect" id="abertos">
+          <div className="cardhead"><span className="label">Clubes abertos</span></div>
+          {open.data!.map((c) => (
+            <div key={c.id} className="line2">
+              <div className="ctx">
+                {c.current ? <Cover title={c.current.title} authors={c.current.authors} url={c.current.cover_url} /> : <Mono name={c.name} />}
+                <p>{c.name}<span>{c.count} {c.count === 1 ? 'pessoa' : 'pessoas'}{c.current ? ` · lendo ${c.current.title}` : ''}{c.description ? ` · ${c.description}` : ''}</span></p>
+              </div>
+              <button className="btn small" disabled={join.isPending} onClick={() => join.mutate(c.id)}>Entrar</button>
+            </div>
+          ))}
+        </section>
+      )}
       {creating && <ClubForm open onClose={() => setCreating(false)} />}
     </>
   );
@@ -67,7 +103,7 @@ export function ClubsTab() {
 
 function Block({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="card" style={{ marginTop: 18 }}>
+    <section className="sect">
       <div className="cardhead"><span className="label">{title}</span>{action}</div>
       {children}
     </section>
@@ -82,7 +118,11 @@ export function ClubPage() {
   const [sheet, setSheet] = useState<'edit' | 'propose' | 'milestone' | 'meeting' | 'members' | null>(null);
   const [body, setBody] = useState('');
   const [spoiler, setSpoiler] = useState('');
-  const [shown, setShown] = useState<Set<string>>(new Set());
+  const [shown, setShown] = useState<Record<string, string>>({});
+  const reveal = useMutation({
+    mutationFn: (post: string) => rpc<string>('club_read_post', { p_post: post }),
+    onSuccess: (text, post) => setShown((s) => ({ ...s, [post]: text })),
+  });
   const [pick, setPick] = useState('');
   const [ms, setMs] = useState({ label: '', until_page: '', due_on: '' });
   const [meet, setMeet] = useState({ title: '', starts_at: '', place: '' });
@@ -114,15 +154,27 @@ export function ClubPage() {
         </div>
         <div className="chips" style={{ marginTop: 18 }}>
           <button className="btn" onClick={() => shareLink('clube', c.code, c.name, `Entra no clube de leitura “${c.name}” na coalé:`)}><Icon name="share" />Convidar por link</button>
-          <button className="btn line" onClick={() => setSheet('members')}><Icon name="users" />{c.members.length} {c.members.length === 1 ? 'pessoa' : 'pessoas'}</button>
           {admin && <button className="btn line" onClick={() => setSheet('edit')}>Editar</button>}
         </div>
-        <ErrorNote error={act.error} />
+        <ErrorNote error={act.error ?? reveal.error} />
+        <p className="muted small" style={{ marginTop: 14 }}>{c.visibility === 'public' ? 'Clube aberto' : 'Clube por convite'}</p>
+
+        <Block title={`${c.members.length} ${c.members.length === 1 ? 'participante' : 'participantes'}`} action={<button className="more" onClick={() => setSheet('members')}>Ver todos</button>}>
+          <div className="people">
+            {c.members.slice(0, 12).map((m) => (
+              <Link key={m.id} to={`/u/${m.username}`}>
+                <Avatar person={m} size={44} />
+                <span>{firstName(m)}</span>
+                {m.progress != null && <small className="num">{m.progress}%</small>}
+              </Link>
+            ))}
+          </div>
+        </Block>
 
         <Block title="Leitura atual" action={admin && cur ? (
           <button className="more" onClick={() => { if (window.confirm('Encerrar esta leitura e guardá-la no histórico do clube?')) run('club_set_current', { p_club: c.id, p_read: null }, 'Leitura encerrada'); }}>Encerrar</button>
         ) : undefined}>
-          {!cur && <p className="muted small" style={{ padding: '6px 0' }}>Nenhum livro em andamento. {admin ? 'Escolha um entre os indicados abaixo.' : 'Indique e vote no próximo.'}</p>}
+          {!cur && <p className="muted small" style={{ padding: '6px 0' }}>Nenhum livro em andamento. <button className="link" onClick={() => setSheet('propose')}>Indicar um livro</button></p>}
           {cur && (
             <>
               <div className="continue">
@@ -152,10 +204,10 @@ export function ClubPage() {
         </Block>
 
         <Block title="Próxima leitura" action={<button className="more" onClick={() => setSheet('propose')}>Indicar um livro</button>}>
-          {c.candidates.length === 0 && <p className="muted small" style={{ padding: '6px 0' }}>Ninguém indicou ainda. Indique um livro da sua estante.</p>}
+          {c.candidates.length === 0 && <p className="muted small" style={{ padding: '6px 0' }}>Nenhuma indicação ainda.</p>}
           {c.candidates.map((k) => (
             <div key={k.read_id} className="line2">
-              <Link to={`/obra/${k.work.id}`} className="ctx"><Cover title={k.work.title} url={k.work.cover_url} /><p>{k.work.title}<span>{k.work.authors}{k.by ? ` · indicado por ${firstName(k.by)}` : ''}</span></p></Link>
+              <Link to={`/obra/${k.work.id}`} className="ctx"><Cover title={k.work.title} authors={k.work.authors} url={k.work.cover_url} /><p>{k.work.title}<span>{k.work.authors}{k.by ? ` · indicado por ${firstName(k.by)}` : ''}</span></p></Link>
               <button className={`chip ${k.voted ? 'on' : ''}`} aria-pressed={k.voted} onClick={() => run('club_vote', { p_read: k.read_id, p_on: !k.voted })}>
                 <Icon name="check" />{k.votes} {k.votes === 1 ? 'voto' : 'votos'}
               </button>
@@ -177,7 +229,7 @@ export function ClubPage() {
             </div>
           </form>
           {c.posts.map((p) => {
-            const hidden = p.hidden && !shown.has(p.id);
+            const hidden = p.hidden && shown[p.id] == null;
             return (
               <article key={p.id} className="clubpost">
                 <Avatar person={p.person} size={30} />
@@ -187,10 +239,10 @@ export function ClubPage() {
                     {p.mine || admin ? <button className="more" onClick={() => run('club_delete_post', { p_id: p.id })}>apagar</button> : null}
                   </p>
                   {hidden ? (
-                    <button className="veiled" onClick={() => setShown(new Set(shown).add(p.id))}>
-                      Fala do livro até a página {p.spoiler_page}. Você ainda não chegou lá — toque para ler mesmo assim.
+                    <button className="veiled" disabled={reveal.isPending} onClick={() => reveal.mutate(p.id)}>
+                      Você ainda não chegou à página {p.spoiler_page}. Ler mesmo assim
                     </button>
-                  ) : <p className="body">{p.body}</p>}
+                  ) : <p className="body">{p.body ?? shown[p.id]}</p>}
                 </div>
               </article>
             );
@@ -214,7 +266,7 @@ export function ClubPage() {
         {c.history.length > 0 && (
           <Block title="Já lemos">
             <div className="covers">
-              {c.history.map((h) => <Link key={h.work.id} to={`/obra/${h.work.id}`} title={h.work.title}><Cover title={h.work.title} url={h.work.cover_url} /></Link>)}
+              {c.history.map((h) => <Link key={h.work.id} to={`/obra/${h.work.id}`} title={h.work.title}><Cover title={h.work.title} authors={h.work.authors} url={h.work.cover_url} /></Link>)}
             </div>
           </Block>
         )}
@@ -254,7 +306,7 @@ export function ClubPage() {
       <Sheet open={sheet === 'milestone'} onClose={close} label="Etapa do cronograma">
         <h2 className="h2">Etapa do cronograma</h2>
         <form onSubmit={(e) => { e.preventDefault(); run('club_milestone', { p_club: c.id, p: ms }, 'Etapa adicionada', () => { setMs({ label: '', until_page: '', due_on: '' }); close(); }); }}>
-          <label className="field">O que ler<input value={ms.label} maxLength={120} required placeholder="Capítulos 1 a 5" onChange={(e) => setMs({ ...ms, label: e.target.value })} /></label>
+          <label className="field">O que ler <small className="muted">capítulos ou páginas</small><input value={ms.label} maxLength={120} required placeholder="Capítulos 1 a 5" onChange={(e) => setMs({ ...ms, label: e.target.value })} /></label>
           <div className="two">
             <label className="field">Até a página<input type="number" inputMode="numeric" min={0} value={ms.until_page} onChange={(e) => setMs({ ...ms, until_page: e.target.value })} /></label>
             <label className="field">Até o dia<input type="date" value={ms.due_on} onChange={(e) => setMs({ ...ms, due_on: e.target.value })} /></label>

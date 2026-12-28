@@ -49,15 +49,24 @@ export type Challenge = {
 };
 export type ClubRow = { id: string; name: string; description: string | null; count: number; current: WorkCard | null };
 export type Club = {
-  id: string; name: string; description: string | null; code: string; role: 'admin' | 'member';
+  id: string; name: string; description: string | null; code: string; visibility: 'private' | 'public'; role: 'admin' | 'member';
   members: (Person & { role: 'admin' | 'member'; progress: number | null })[];
   current: { read_id: string; work: WorkCard; started_on: string | null; mine: Entry | null;
     milestones: { id: string; label: string; until_page: number | null; due_on: string | null }[] } | null;
   candidates: { read_id: string; work: WorkCard; by: Person | null; votes: number; voted: boolean }[];
   history: { work: WorkCard; finished_on: string | null }[];
-  posts: { id: string; person: Person; mine: boolean; body: string; spoiler_page: number | null; at: string; work: WorkCard | null; hidden: boolean }[];
+  posts: { id: string; person: Person; mine: boolean; body: string | null; spoiler_page: number | null; at: string; work: WorkCard | null; hidden: boolean }[];
   meetings: { id: string; title: string; starts_at: string; place: string | null }[];
 };
+export type Reaction = 'clap' | 'heart' | 'fire';
+export type MuralItem = {
+  id: string; person: Person; mine: boolean; at: string; counts: Partial<Record<Reaction, number>>; reacted: Reaction | null;
+  comments: { id: string; person: Person; body: string; at: string; mine: boolean }[];
+} & (
+  | { type: 'log'; work: WorkCard | null; logged_on: string; pages: number; page: number; unit: 'page' | 'percent'; finished: boolean }
+  | { type: 'post'; body: string }
+);
+export type GoalHistory = { goal: Goal; days: { d: string; pages: number }[]; books: { work: WorkCard; finished_on: string }[] };
 export type ProfileExtras = {
   share_reading: boolean; read_year: number; favorites: WorkCard[];
   challenges: { id: string; name: string; member: boolean }[]; clubs: { id: string; name: string; member: boolean }[];

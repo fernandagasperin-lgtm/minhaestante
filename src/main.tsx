@@ -4,7 +4,7 @@ import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, use
 import { QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AuthProvider, queryClient, useAuth, useMe } from './lib/auth';
 import { rpc, supabase, type Challenge } from './lib/api';
-import { Avatar, ErrorNote, Icon, Lettering, Sheet, Toaster, firstName, toast, type IconName, InviteButton } from './components/ui';
+import { Avatar, ErrorNote, Icon, Lettering, Sheet, Toaster, firstName, openLog, toast, type IconName, InviteButton } from './components/ui';
 import { LogHost } from './components/Reading';
 import './styles.css';
 import Login, { InviteGate } from './pages/Login';
@@ -64,6 +64,7 @@ function JoinGate() {
           <span className="label">{challenge ? 'Convite para um desafio' : 'Convite para um clube de leitura'}</span>
           <h2 className="h2" style={{ marginTop: 8 }}>{info.name}</h2>
           <p className="muted small" style={{ marginTop: 6 }}>Criado por {firstName(info.owner)} · {info.count} {info.count === 1 ? 'pessoa' : 'pessoas'}</p>
+          {challenge && <p className="muted small" style={{ marginTop: 10 }}>Quem participa vê o que você lê no período do desafio. Anotações e livros escondidos continuam só seus.</p>}
           <ErrorNote error={join.error} />
           <div className="foot">
             <button className="btn" onClick={forget}>Agora não</button>
@@ -149,6 +150,7 @@ function Shell({ children }: { children: ReactNode }) {
             </NavLink>
           ))}
         </div>
+        <button className="logbtn" onClick={() => openLog()} aria-label="Registrar leitura"><Icon name="plus" /><span>Registrar leitura</span></button>
       </nav>
       <LogHost />
       <JoinGate />

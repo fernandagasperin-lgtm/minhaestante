@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { rpc, type Challenge, type ChallengeKind, type Entry } from '../lib/api';
-import { Avatar, Bar, Cover, ErrorNote, Header, Icon, Loading, Sheet, WorkPicker, firstName, openLog, shareLink, shortDate, toast, todayIso } from '../components/ui';
+import { rpc, type Challenge, type ChallengeKind, type Entry, type MuralItem, type Reaction } from '../lib/api';
+import { Avatar, Bar, Cover, ErrorNote, Header, Icon, Loading, Sheet, WorkPicker, firstName, openLog, shareLink, shortDate, timeAgo, toast, todayIso, dayMonth } from '../components/ui';
 
 const UNIT: Record<ChallengeKind, string> = { books: 'livros', pages: 'páginas', days: 'dias de leitura', work: '% do livro' };
 const plus = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10); };
@@ -18,15 +18,15 @@ const PRESETS: { label: string; make: () => Draft }[] = [
   { label: 'Um mesmo livro juntos', make: () => ({ name: '', rules: '', kind: 'work', target: '100', work_id: '', starts_on: todayIso(), ends_on: plus(30), ranking: false }) },
 ];
 
-function ChallengeSheet({ open, edit, onClose }: { open: boolean; edit?: Challenge; onClose: () => void }) {
+function ChallengeSheet({ open, edit, preset = 2, onClose }: { open: boolean; edit?: Challenge; preset?: number; onClose: () => void }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [d, setD] = useState<Draft>(PRESETS[2].make());
   useEffect(() => {
     if (!open) return;
     setD(edit ? { id: edit.id, name: edit.name, rules: edit.rules ?? '', kind: edit.kind, target: String(edit.target), work_id: edit.work?.id ?? '',
-      starts_on: edit.starts_on, ends_on: edit.ends_on, ranking: edit.ranking } : PRESETS[2].make());
-  }, [open, edit]);
+      starts_on: edit.starts_on, ends_on: edit.ends_on, ranking: edit.ranking } : PRESETS[preset].make());
+  }, [open, edit, preset]);
   const lib = useQuery({ queryKey: ['library', 'me'], queryFn: () => rpc<Entry[]>('library'), enabled: open && d.kind === 'work' });
   const save = useMutation({
     mutationFn: () => rpc<string>('save_challenge', { p: { ...d, target: Number(d.target), work_id: d.work_id || null } }),
@@ -89,28 +89,121 @@ const period = (c: Pick<Challenge, 'starts_on' | 'ends_on'>) => `${shortDate(c.s
 
 export function ChallengesTab() {
   const list = useQuery({ queryKey: ['challenges'], queryFn: () => rpc<Challenge[]>('challenges') });
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<number | null>(null);
+  const none = list.data?.length === 0;
   return (
     <>
-      <div className="tabhead">
-        <p className="muted">Grupos temporários entre amigos: quem cria define as regras, o período e se há ranking. O convite é um link.</p>
-        <button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" />Criar desafio</button>
-      </div>
+      {!none && (
+        <div className="tabhead">
+          <button className="btn primary" onClick={() => setCreating(2)}><Icon name="plus" />Criar desafio</button>
+        </div>
+      )}
       {list.isLoading && <Loading />}
       <ErrorNote error={list.error} />
+      {none && (
+        <div className="suggest">
+          <p>Escolha um ponto de partida e convide por link. Dá para ajustar tudo antes de criar.</p>
+          {PRESETS.map((p, i) => <button key={p.label} onClick={() => setCreating(i)}>{p.label}<Icon name="next" /></button>)}
+        </div>
+      )}
       <div className="cards">
         {list.data?.map((c) => (
           <Link key={c.id} to={`/desafio/${c.id}`} className="card goal">
-            <div className="cardhead"><b>{c.name}</b>{c.ends_on < todayIso() && <span className="chip">encerrado</span>}</div>
+            <div className="cardhead"><b>{c.name}</b>{c.ends_on < todayIso() && <span className="muted small">encerrado</span>}</div>
             <p className="big"><b className="ed num">{c.mine.toLocaleString('pt-BR')}</b> de {c.target.toLocaleString('pt-BR')} {UNIT[c.kind]}</p>
             <Bar value={c.mine} total={c.target} />
             <small className="muted">{period(c)} · {c.count} {c.count === 1 ? 'pessoa' : 'pessoas'}</small>
           </Link>
         ))}
       </div>
-      {list.data?.length === 0 && <p className="muted pad">Você ainda não participa de nenhum desafio.</p>}
-      <ChallengeSheet open={creating} onClose={() => setCreating(false)} />
+      <ChallengeSheet open={creating != null} preset={creating ?? 2} onClose={() => setCreating(null)} />
     </>
+  );
+}
+
+const REACTIONS: { key: Reaction; glyph: string; label: string }[] = [
+  { key: 'clap', glyph: '👏', label: 'Aplaudir' }, { key: 'heart', glyph: '❤️', label: 'Amei' }, { key: 'fire', glyph: '🔥', label: 'Que ritmo' },
+];
+
+function did(i: Extract<MuralItem, { type: 'log' }>) {
+  if (i.finished) return 'terminou';
+  if (i.unit === 'percent') return `chegou a ${i.page}% de`;
+  return i.pages > 0 ? `leu ${i.pages} ${i.pages === 1 ? 'página' : 'páginas'} de` : `está na página ${i.page} de`;
+}
+
+/** Mural do desafio: os registros de leitura de quem participa, recados, reações e comentários. */
+function Mural({ id, isOwner }: { id: string; isOwner: boolean }) {
+  const qc = useQueryClient();
+  const feed = useQuery({ queryKey: ['challenge', id, 'mural'], queryFn: () => rpc<MuralItem[]>('challenge_feed', { p_id: id }), refetchInterval: 45000 });
+  const [text, setText] = useState('');
+  const [replyTo, setReplyTo] = useState<string | null>(null);
+  const [reply, setReply] = useState('');
+  const refresh = () => qc.invalidateQueries({ queryKey: ['challenge', id, 'mural'] });
+  const post = useMutation({
+    mutationFn: (v: { body: string; log?: string }) => rpc('challenge_post', { p_id: id, p_body: v.body, p_log: v.log ?? null }),
+    onSuccess: (_, v) => { if (v.log) { setReply(''); setReplyTo(null); } else setText(''); refresh(); },
+  });
+  const react = useMutation({
+    mutationFn: (v: { target: string; emoji: Reaction | null }) => rpc('challenge_react', { p_id: id, p_target: v.target, p_emoji: v.emoji }),
+    onSuccess: refresh,
+  });
+  const remove = useMutation({ mutationFn: (p: string) => rpc('challenge_delete_post', { p_post: p }), onSuccess: refresh });
+  const items = feed.data ?? [];
+  return (
+    <section className="sect">
+      <div className="cardhead"><span className="label">Mural</span></div>
+      <form className="composer2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) post.mutate({ body: text }); }}>
+        <textarea value={text} maxLength={1000} rows={1} placeholder="Escreva para o grupo" aria-label="Recado para o grupo" onChange={(e) => setText(e.target.value)} />
+        <button className="btn primary small" disabled={post.isPending || !text.trim()}>Publicar</button>
+      </form>
+      <ErrorNote error={feed.error ?? post.error ?? react.error ?? remove.error} />
+      {feed.isLoading && <Loading />}
+      {feed.isSuccess && items.length === 0 && (
+        <p className="muted small" style={{ padding: '14px 0 4px' }}>As leituras registradas dentro do período aparecem aqui.</p>
+      )}
+      <div className="mural">
+        {items.map((i) => (
+          <article key={i.id}>
+            <Link to={`/u/${i.person.username}`}><Avatar person={i.person} size={34} /></Link>
+            <div>
+              {i.type === 'log' ? (
+                <p className="what"><b>{firstName(i.person)}</b> {did(i)} {i.work ? <Link to={`/obra/${i.work.id}`}>{i.work.title}</Link> : 'um livro'}<time>{i.logged_on === i.at.slice(0, 10) || i.logged_on === todayIso() ? timeAgo(i.at) : dayMonth(i.logged_on)}</time></p>
+              ) : (
+                <>
+                  <p className="what"><b>{firstName(i.person)}</b><time>{timeAgo(i.at)}</time>
+                    {(i.mine || isOwner) && <button className="more" style={{ marginLeft: 8 }} onClick={() => remove.mutate(i.id)}>apagar</button>}</p>
+                  <p className="body">{i.body}</p>
+                </>
+              )}
+              <div className="reacts">
+                {REACTIONS.map((r) => (
+                  <button key={r.key} className={i.reacted === r.key ? 'on' : ''} aria-pressed={i.reacted === r.key} aria-label={r.label} title={r.label}
+                    disabled={react.isPending} onClick={() => react.mutate({ target: i.id, emoji: i.reacted === r.key ? null : r.key })}>
+                    <span aria-hidden="true">{r.glyph}</span>{i.counts[r.key] ? <b>{i.counts[r.key]}</b> : null}
+                  </button>
+                ))}
+                {i.type === 'log' && <button className="say" onClick={() => { setReplyTo(replyTo === i.id ? null : i.id); setReply(''); }}>Comentar</button>}
+              </div>
+              {(i.comments.length > 0 || replyTo === i.id) && (
+                <div className="cmts">
+                  {i.comments.map((cm) => (
+                    <p key={cm.id}><b>{firstName(cm.person)}</b>{cm.body}
+                      {(cm.mine || isOwner) && <button onClick={() => remove.mutate(cm.id)}>apagar</button>}</p>
+                  ))}
+                  {replyTo === i.id && (
+                    <form onSubmit={(e) => { e.preventDefault(); if (reply.trim()) post.mutate({ body: reply, log: i.id }); }}>
+                      <input value={reply} maxLength={1000} autoFocus placeholder="Comentar" aria-label="Comentário" onChange={(e) => setReply(e.target.value)} />
+                      <button className="btn small" disabled={post.isPending || !reply.trim()}>Enviar</button>
+                    </form>
+                  )}
+                </div>
+              )}
+            </div>
+            {i.type === 'log' && i.work && <Link to={`/obra/${i.work.id}`} className="cv"><Cover title={i.work.title} authors={i.work.authors} url={i.work.cover_url} /></Link>}
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -142,7 +235,7 @@ export function ChallengePage() {
         {c.rules && <p className="rules">{c.rules}</p>}
         {c.work && (
           <Link to={`/obra/${c.work.id}`} className="ctx" style={{ marginTop: 16 }}>
-            <Cover title={c.work.title} url={c.work.cover_url} /><p>{c.work.title}<span>{c.work.authors}</span></p>
+            <Cover title={c.work.title} authors={c.work.authors} url={c.work.cover_url} /><p>{c.work.title}<span>{c.work.authors}</span></p>
           </Link>
         )}
         <div className="chips" style={{ marginTop: 20 }}>
@@ -155,7 +248,7 @@ export function ChallengePage() {
           {c.is_owner && <button className="btn line" onClick={() => setEditing(true)}>Editar</button>}
         </div>
 
-        <section className="card" style={{ marginTop: 28 }}>
+        <section className="sect">
           <div className="cardhead">
             <span className="label">{c.ranking ? 'Ranking' : 'Acompanhamento coletivo'}</span>
             {!c.ranking && c.kind !== 'work' && <span className="muted small num">{total.toLocaleString('pt-BR')} {UNIT[c.kind]} no grupo</span>}
@@ -172,8 +265,9 @@ export function ChallengePage() {
             </Link>
           ))}
         </section>
-        <p className="muted small" style={{ marginTop: 14, maxWidth: '52ch' }}>
-          O progresso vem dos registros de leitura de cada pessoa. Livros marcados como escondidos não entram na conta.
+        {c.member && <Mural id={c.id} isOwner={c.is_owner} />}
+        <p className="muted small" style={{ marginTop: 28, maxWidth: '52ch' }}>
+          O grupo vê o que cada pessoa lê no período. Anotações e livros escondidos ficam de fora.
         </p>
         <button className="btn line danger" style={{ marginTop: 22 }} disabled={leave.isPending}
           onClick={() => { if (window.confirm(c.is_owner ? 'Encerrar o desafio para todo mundo?' : 'Sair deste desafio?')) leave.mutate(); }}>

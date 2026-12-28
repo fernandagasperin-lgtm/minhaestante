@@ -40,6 +40,7 @@ export const ICONS = {
   star: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
   trash: 'M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
   next: 'M9 18l6-6-6-6',
+  bookplus: 'M12 7v14 M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z',
 } as const;
 export type IconName = keyof typeof ICONS;
 
@@ -80,18 +81,17 @@ export function useMedia(query: string) {
 
 const hashOf = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-/** Capa na proporção real da imagem. Sem imagem, vira uma lombada tipográfica — nunca um buraco vazio. */
+/** Capa na proporção real da imagem. Sem imagem (ou enquanto ela não chega), uma capa tipográfica com título e autor. */
 export function Cover({ title, authors, url, size }: { title: string; authors?: string; url?: string | null; size?: 'sm' | 'lg' }) {
   const [loaded, setLoaded] = useState<string | null>(null);
   const [broken, setBroken] = useState<string | null>(null);
   const none = !url || broken === url;
   return (
-    <span className={`cover ${size ?? ''} nc${hashOf(title) % 4} ${none ? 'none' : loaded === url ? 'has' : ''}`}>
-      {none ? (
-        <span className="fb">{authors && <em>{authors}</em>}<b>{title}</b></span>
-      ) : (
-        <img src={url} alt={`Capa de ${title}`} loading="lazy" onError={() => setBroken(url)}
-          onLoad={(e) => (e.currentTarget.naturalWidth < 10 ? setBroken(url) : setLoaded(url))} />
+    <span className={`cover ${size ?? ''} nc${hashOf(title) % 4} ${none ? 'none' : loaded === url ? 'has' : 'none wait'}`}>
+      {(none || loaded !== url) && <span className="fb"><b>{title}</b>{authors && <em>{authors}</em>}</span>}
+      {!none && (
+        <img src={url!} alt={`Capa de ${title}`} loading="lazy" onError={() => setBroken(url!)}
+          onLoad={(e) => (e.currentTarget.naturalWidth < 10 ? setBroken(url!) : setLoaded(url!))} />
       )}
     </span>
   );
@@ -243,7 +243,7 @@ export function InviteButton({ className = 'btn', label = 'Convidar alguém' }: 
     try {
       const code = await rpc<string | null>('invite_code');
       const url = window.location.origin + import.meta.env.BASE_URL + (code ? `?convite=${encodeURIComponent(code)}` : '');
-      const text = 'Estou usando a coalé para guardar minhas leituras e ver o que os amigos estão lendo. Entra por este link:';
+      const text = 'coalé — estantes que se encontram. Guardo minhas leituras lá e vejo o que os amigos estão lendo. Entra por este link:';
       if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
         try { await navigator.share({ title: 'coalé', text, url }); return; } catch (e) {
           if (e instanceof DOMException && e.name === 'AbortError') return;

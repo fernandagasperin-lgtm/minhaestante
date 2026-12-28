@@ -39,6 +39,11 @@ const ch = await marina('save_challenge', { p: { name: 'Janeiro entre páginas',
 const code = (await marina('get_challenge', { p_id: ch })).code;
 await ana('join_challenge', { p_code: code });
 await ana('log_reading', { p_work: anaLib[0].work.id, p_page: 140, p_total: 300, p_date: day(2) });
+const mural = await marina('challenge_feed', { p_id: ch });
+const anaLog = mural.find((i) => i.type === 'log' && !i.mine);
+await marina('challenge_react', { p_id: ch, p_target: anaLog.id, p_emoji: 'clap' });
+await marina('challenge_post', { p_id: ch, p_body: 'Que ritmo, Ana!', p_log: anaLog.id });
+await ana('challenge_post', { p_id: ch, p_body: 'Quem topa terminar até domingo?' });
 const club = await marina('save_club', { p: { name: 'Clube da Varanda', description: 'Um livro por mês, conversa sem pressa.' } });
 const clubCode = (await marina('get_club', { p_id: club })).code;
 await ana('join_club', { p_code: clubCode });
@@ -50,4 +55,12 @@ await marina('club_milestone', { p_club: club, p: { label: 'Parte 1', until_page
 await marina('club_meeting', { p_club: club, p: { title: 'Conversa sobre a parte 1', starts_at: new Date(Date.now() + 7 * 864e5).toISOString(), place: 'Na varanda da Marina' } });
 await ana('club_post', { p_club: club, p_body: 'O final me pegou de surpresa.', p_spoiler_page: 300 });
 await marina('club_post', { p_club: club, p_body: 'Bem-vindas! Começamos pela parte 1.' });
+// Um clube aberto, criado por outra pessoa, para a tela de descoberta.
+const bruno = await as('bruno');
+const aberto = await bruno('save_club', { p: { name: 'Leitoras de domingo', description: 'Ficção contemporânea, um livro por mês.', visibility: 'public' } });
+const brunoLib = await bruno('library');
+if (brunoLib[0]) {
+  await bruno('club_propose', { p_club: aberto, p_work: brunoLib[0].work.id });
+  await bruno('club_set_current', { p_club: aberto, p_read: (await bruno('get_club', { p_id: aberto })).candidates[0].read_id });
+}
 console.log('Pronto: leituras, metas, estante, desafio e clube de exemplo para marina.');

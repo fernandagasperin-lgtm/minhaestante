@@ -4,7 +4,7 @@ import { rpc, STATUS_VERB, type Challenge, type ClubRow, type FeedItem, type Goa
 import { useMe } from '../lib/auth';
 import { Avatar, Avatars, Bar, Cover, ErrorNote, firstName, Icon, InviteButton, Loading, Mark, namesOf, openLog, progressLabel, percentOf, timeAgo, todayIso } from '../components/ui';
 import { ReadingRow } from '../components/Reading';
-import { goalUnit } from './Readings';
+import { goalUnit, pace } from './Readings';
 
 const MINE = { read: 'Você também leu', reading: 'Você está lendo', want: 'Está na sua lista' };
 
@@ -58,7 +58,7 @@ export default function Home() {
           {over.isLoading && <Loading />}
           {over.isSuccess && !main && (
             <div className="startread">
-              <p className="muted">Escolha um livro e marque como “Lendo”. Cada registro de leitura alimenta seu calendário e suas metas.</p>
+              <p className="muted">Nenhum livro em andamento.</p>
               <div className="chips">
                 <Link to="/buscar" className="btn primary"><Icon name="search" />Buscar um livro</Link>
                 <Link to="/importar" className="btn"><Icon name="upload" />Trazer vários</Link>
@@ -87,10 +87,10 @@ export default function Home() {
               <>
                 <p className="big"><b className="ed num">{goal.value.toLocaleString('pt-BR')}</b> de {goal.target.toLocaleString('pt-BR')} {goalUnit(goal)}</p>
                 <Bar value={goal.value} total={goal.target} steps={goal.kind === 'books' || goal.kind === 'days_week'} />
+                {pace(goal) && <p className="small muted" style={{ marginTop: 8 }}>{pace(goal)}</p>}
               </>
             ) : (
               <>
-                <p className="muted small" style={{ margin: '8px 0 14px' }}>Doze livros no ano, vinte páginas por dia: defina do seu jeito.</p>
                 <Link to="/leituras?aba=metas&nova=1" className="btn small"><Icon name="target" />Definir uma meta</Link>
               </>
             )}
@@ -108,17 +108,27 @@ export default function Home() {
         <div className="together">
           {activeChallenges.map((c) => (
             <Link key={c.id} to={`/desafio/${c.id}`} className="card mini">
-              <span className="label"><Icon name="flag" />Desafio</span>
+              <span className="label"><Icon name="flag" />Desafio · {c.count} {c.count === 1 ? 'pessoa' : 'pessoas'}</span>
               <b>{c.name}</b>
               <Bar value={c.mine} total={c.target} />
               <small className="muted num">{c.mine.toLocaleString('pt-BR')} de {c.target.toLocaleString('pt-BR')}</small>
             </Link>
           ))}
           {clubs.data?.map((c) => (
-            <Link key={c.id} to={`/clube/${c.id}`} className="card mini">
-              <span className="label"><Icon name="users" />Clube</span>
-              <b>{c.name}</b>
-              <small className="muted">{c.current ? `Lendo: ${c.current.title}` : `${c.count} ${c.count === 1 ? 'pessoa' : 'pessoas'}`}</small>
+            <Link key={c.id} to={`/clube/${c.id}`} className={`card mini ${c.current ? 'withcover' : ''}`}>
+              <span className="label"><Icon name="users" />{c.name}</span>
+              {c.current ? (
+                <>
+                  <Cover title={c.current.title} authors={c.current.authors} url={c.current.cover_url} />
+                  <b>{c.current.title}</b>
+                  <small className="muted">{c.current.authors}</small>
+                </>
+              ) : (
+                <>
+                  <b>Sem leitura no momento</b>
+                  <small className="muted">{c.count} {c.count === 1 ? 'pessoa' : 'pessoas'}</small>
+                </>
+              )}
             </Link>
           ))}
         </div>
@@ -148,7 +158,7 @@ export default function Home() {
               <Link key={i.person.id} className="duo" to={`/obra/${i.work.id}`}>
                 <span className="who">
                   <Avatar person={i.person} />
-                  <Cover title={i.work.title} url={i.work.cover_url} />
+                  <Cover title={i.work.title} authors={i.work.authors} url={i.work.cover_url} />
                 </span>
                 <p>{firstName(i.person)}<span>{i.work.title}</span></p>
               </Link>
