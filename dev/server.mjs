@@ -29,6 +29,7 @@ const PRELUDE = `
     email text unique not null,
     encrypted_password text not null,
     raw_user_meta_data jsonb not null default '{}',
+    raw_app_meta_data jsonb not null default '{"provider": "email"}',
     created_at timestamptz not null default now()
   );
   create function auth.uid() returns uuid language sql stable as $$

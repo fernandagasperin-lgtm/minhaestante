@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
-import { supabase } from '../lib/api';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { rpc, supabase } from '../lib/api';
 import { Icon, Lettering, Seg } from '../components/ui';
 
 const AUTH_ERRORS: [RegExp, string][] = [
@@ -13,6 +14,67 @@ const AUTH_ERRORS: [RegExp, string][] = [
 ];
 const friendly = (msg: string) => AUTH_ERRORS.find(([re]) => re.test(msg))?.[1] ?? 'Não foi possível concluir. Tente de novo.';
 
+// O botão só aparece quando o login pelo Google está ligado neste ambiente.
+const GOOGLE = import.meta.env.VITE_GOOGLE_LOGIN === '1';
+const INVITE_KEY = 'convite';
+const here = () => window.location.origin + import.meta.env.BASE_URL;
+
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+      <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z" />
+      <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z" />
+      <path fill="#FBBC05" d="M3.97 10.72a5.4 5.4 0 0 1 0-3.44V4.95H.96a9 9 0 0 0 0 8.1l3.01-2.33z" />
+      <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z" />
+    </svg>
+  );
+}
+
+/** Entrou pelo Google e ainda não tem perfil: só passa com o código de convite. */
+export function InviteGate() {
+  const qc = useQueryClient();
+  const [code, setCode] = useState(() => { try { return localStorage.getItem(INVITE_KEY) ?? ''; } catch { return ''; } });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const tried = useRef(false);
+  async function redeem(value: string) {
+    setBusy(true); setError('');
+    try {
+      await rpc('redeem_invite', { p_code: value });
+      try { localStorage.removeItem(INVITE_KEY); } catch { /* sem armazenamento */ }
+      await qc.invalidateQueries({ queryKey: ['me'] });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (/not_authenticated/.test(msg)) await supabase.auth.signOut();
+      else setError(/invite_invalid/.test(msg) ? 'Código de convite inválido. Peça o código a quem convidou você.' : 'Não foi possível concluir. Tente de novo.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  // Veio de um link de convite: tenta o código guardado antes de pedir de novo.
+  useEffect(() => {
+    if (tried.current || !code.trim()) return;
+    tried.current = true;
+    redeem(code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div className="login">
+      <div className="login-brand"><Lettering /></div>
+      <form className="form" onSubmit={(e) => { e.preventDefault(); redeem(code); }}>
+        <h2>Falta o código de convite</h2>
+        <p className="muted small">A coalé está em testes fechados. Para concluir o cadastro, informe o código que você recebeu.</p>
+        <label>Código de convite
+          <input value={code} onChange={(e) => setCode(e.target.value)} required autoFocus autoComplete="off" autoCapitalize="none" />
+        </label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="btn primary block" disabled={busy || !code.trim()}>Continuar</button>
+        <button type="button" className="link center" onClick={() => supabase.auth.signOut()}>Sair</button>
+      </form>
+    </div>
+  );
+}
+
 export default function Login({ recovering }: { recovering: boolean }) {
   const [invite, setInvite] = useState(() => new URLSearchParams(window.location.search).get('convite') ?? '');
   // Quem chega por um link de convite veio criar a conta.
@@ -25,6 +87,14 @@ export default function Login({ recovering }: { recovering: boolean }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  async function google() {
+    setError(''); setNotice('');
+    // O código viaja com a pessoa: é conferido logo depois de voltar do Google.
+    try { if (invite.trim()) localStorage.setItem(INVITE_KEY, invite.trim()); } catch { /* sem armazenamento: o código é pedido na volta */ }
+    const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: here() } });
+    if (error) setError('Não foi possível abrir o Google. Tente de novo.');
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true); setError(''); setNotice('');
@@ -33,7 +103,7 @@ export default function Login({ recovering }: { recovering: boolean }) {
         const { error } = await supabase.auth.updateUser({ password });
         if (error) throw error;
       } else if (mode === 'forgot') {
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin + import.meta.env.BASE_URL });
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: here() });
         if (error) throw error;
         setNotice('Se houver uma conta com esse e-mail, enviamos um link para criar uma nova senha.');
       } else if (mode === 'up') {
@@ -96,6 +166,12 @@ export default function Login({ recovering }: { recovering: boolean }) {
         <button className="btn primary block" disabled={busy}>
           {recovering ? 'Salvar senha' : mode === 'in' ? 'Entrar' : mode === 'up' ? 'Criar conta' : 'Enviar link'}
         </button>
+        {!recovering && mode !== 'forgot' && GOOGLE && (
+          <>
+            <div className="or"><span>ou</span></div>
+            <button type="button" className="btn line block" onClick={google}><GoogleMark />Continuar com Google</button>
+          </>
+        )}
         {!recovering && (
           <button type="button" className="link center" onClick={() => { setMode(mode === 'forgot' ? 'in' : 'forgot'); setError(''); setNotice(''); }}>
             {mode === 'forgot' ? 'Voltar' : 'Esqueci a senha'}

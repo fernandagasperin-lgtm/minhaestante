@@ -285,6 +285,34 @@ check('e ele some do feed', !(await davi.call('feed')).some((f) => f.person.user
 await ana.call('remove_follower', { p_user: davi.id });
 eq('Ana removeu Davi dos seguidores', (await davi.call('get_profile', { p_username: ana.username })).i_follow, null);
 
+group('14. Entrar com Google mantém o convite');
+if (db) {
+  await db.query("insert into app.invites values ('convite-123')");
+  // É assim que o Supabase grava uma conta criada pelo Google: sem código, provedor "google".
+  const g = (await db.query(`insert into auth.users (email, encrypted_password, raw_user_meta_data, raw_app_meta_data)
+    values ($1, '', '{"full_name": "Gabi do Google"}', '{"provider": "google", "providers": ["google"]}') returning id`, [`gabi.${run}@${DOMAIN}`])).rows[0];
+  const as = (fn, args = {}) => asUser(db, g.id, async (tx) => {
+    const keys = Object.keys(args);
+    return (await tx.query(`select public.${fn}(${keys.map((k, i) => `${k} => $${i + 1}`).join(', ')}) as r`, keys.map((k) => args[k]))).rows[0].r;
+  });
+  const fails = async (fn, args) => { try { await as(fn, args); return ''; } catch (e) { return e.message; } };
+  eq('conta do Google nasce sem perfil', (await db.query('select count(*)::int as n from public.profiles where id = $1', [g.id])).rows[0].n, 0);
+  eq('"quem sou eu" responde vazio, sem erro', await as('me'), null);
+  check('sem convite, não vê o feed', /invite_required/.test(await fails('feed')));
+  check('sem convite, não busca pessoas', /invite_required/.test(await fails('search_people', { p_q: 'ana' })));
+  check('sem convite, não vê perfis', /invite_required/.test(await fails('get_profile', { p_username: ana.username })));
+  check('sem convite, não adiciona livros', /invite_required/.test(await fails('add_book', { p_book: JSON.stringify({ title: 'X' }), p_patch: JSON.stringify({ owned: true }) })));
+  check('código errado é recusado', /invite_invalid/.test(await fails('redeem_invite', { p_code: 'errado-999' })));
+  eq('e continua sem perfil', (await db.query('select count(*)::int as n from public.profiles where id = $1', [g.id])).rows[0].n, 0);
+  const me = await as('redeem_invite', { p_code: ' Convite-123 ' });
+  eq('com o código certo, o perfil é criado com o nome do Google', [me.display_name, me.username], ['Gabi do Google', 'gabidogoogle']);
+  check('e o app passa a responder', Array.isArray(await as('feed')));
+  eq('informar o código de novo não muda nada', (await as('redeem_invite', { p_code: 'qualquer' })).username, 'gabidogoogle');
+  check('por e-mail, sem código, a conta continua não sendo criada',
+    !!(await client().auth.signUp({ email: `semconv.${run}@${DOMAIN}`, password: 'senha-de-teste-123', options: { data: { display_name: 'Sem Convite' } } })).error);
+  await db.query('delete from app.invites');
+}
+
 console.log(`\n${passed} verificações passaram, ${failed} falharam.${db ? '' : `\nContas de teste criadas neste projeto: e-mails terminados em .${run}@${DOMAIN}`}`);
 server?.close();
 process.exit(failed ? 1 : 0);

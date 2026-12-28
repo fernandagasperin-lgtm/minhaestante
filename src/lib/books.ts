@@ -100,7 +100,7 @@ function fromGoogle(v: GVolume): BookInput {
 }
 async function googleSearch(q: string, limit: number): Promise<BookInput[]> {
   if (!GOOGLE_KEY) return [];
-  const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=${limit}&key=${GOOGLE_KEY}`);
+  const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=${limit}&printType=books&key=${GOOGLE_KEY}`);
   if (!res.ok) return [];
   return ((await res.json()).items ?? []).map(fromGoogle).filter((b: BookInput) => b.title);
 }
@@ -189,13 +189,34 @@ async function viaWikidata(q: string): Promise<BookInput[]> {
   return out;
 }
 
-/** Busca externa por texto livre (título e/ou autor). */
+/**
+ * Busca externa por texto livre (título e/ou autor).
+ * Com a chave do Google Books, ele é a fonte principal: responde rápido e conhece as edições
+ * brasileiras. A Open Library corre em paralelo e só entra se responder a tempo — quando traz
+ * o mesmo livro, vale a ficha dela, que identifica a obra. A ordem é a do Google.
+ */
 export async function searchExternal(q: string): Promise<BookInput[]> {
-  const docs = await olSearch(q, 20);
-  const books = collapse(docs.map(fromOl).filter((b) => relevantBook(q, b))).slice(0, 8);
+  const fromOpenLibrary = olSearch(q, 20).then((docs) => collapse(docs.map(fromOl).filter((b) => relevantBook(q, b))).slice(0, 8));
+  if (!hasGoogle) {
+    const books = await fromOpenLibrary;
+    if (books.length === 0) books.push(...(await viaWikidata(q).catch(() => [])));
+    return books;
+  }
+  const google = collapse((await googleSearch(q, 12).catch(() => [])).filter((b) => relevantBook(q, b)));
+  const safe = fromOpenLibrary.catch(() => [] as BookInput[]);
+  const ol = await Promise.race([safe, sleep(google.length ? 1500 : 9000).then(() => [] as BookInput[])]);
+  const same = (x: BookInput, y: BookInput) => plain(displayTitle(x)) === plain(displayTitle(y))
+    && plain(x.authors).split(' ').some((w) => w.length >= 4 && plain(y.authors).split(' ').includes(w));
+  const used = new Set<BookInput>();
+  const books = google.map((g) => {
+    const twin = ol.find((o) => !used.has(o) && same(o, g));
+    if (!twin) return g;
+    used.add(twin);
+    return { ...twin, cover_url: twin.cover_url ?? g.cover_url, isbn13: twin.isbn13 ?? g.isbn13 };
+  });
+  books.push(...ol.filter((o) => !used.has(o)));
   if (books.length === 0) books.push(...(await viaWikidata(q).catch(() => [])));
-  if (books.length < 3 && hasGoogle) books.push(...(await googleSearch(q, 8)).filter((b) => relevantBook(q, b)));
-  return books;
+  return books.slice(0, 12);
 }
 
 /** Um ISBN → um livro. Open Library primeiro (dá a obra); depois BrasilAPI; depois Google. */

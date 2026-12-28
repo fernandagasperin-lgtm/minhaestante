@@ -8,8 +8,8 @@ export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: true } },
 });
 
-type Auth = { session: Session | null; me: Me | undefined; recovering: boolean };
-const AuthContext = createContext<Auth>({ session: null, me: undefined, recovering: false });
+type Auth = { session: Session | null; me: Me | undefined; recovering: boolean; needsInvite: boolean };
+const AuthContext = createContext<Auth>({ session: null, me: undefined, recovering: false, needsInvite: false });
 export const useAuth = () => useContext(AuthContext);
 export const useMe = () => useContext(AuthContext).me!;
 
@@ -30,9 +30,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const me = useQuery({
     queryKey: ['me', session?.user.id], queryFn: () => rpc<Me | null>('me'), enabled: !!session, refetchInterval: 60_000,
   });
-  // Sessão guardada de uma conta que não existe mais: encerra, em vez de travar na entrada.
-  const orphan = !!session && me.isSuccess && me.data === null;
-  useEffect(() => { if (orphan) supabase.auth.signOut(); }, [orphan]);
+  // Entrou (pelo Google) mas ainda não tem perfil: falta informar o código de convite.
+  const needsInvite = !!session && me.isSuccess && me.data === null;
   if (session === undefined || (session && me.isLoading)) return <div className="splash"><Lettering /></div>;
-  return <AuthContext.Provider value={{ session, me: me.data ?? undefined, recovering }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session, me: me.data ?? undefined, recovering, needsInvite }}>{children}</AuthContext.Provider>;
 }

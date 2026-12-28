@@ -6,7 +6,7 @@ import { AuthProvider, queryClient, useAuth, useMe } from './lib/auth';
 import { supabase } from './lib/api';
 import { Avatar, Icon, Lettering, Toaster, useMedia, type IconName } from './components/ui';
 import './styles.css';
-import Login from './pages/Login';
+import Login, { InviteGate } from './pages/Login';
 import Home from './pages/Home';
 import Search from './pages/Search';
 import Library from './pages/Library';
@@ -118,9 +118,10 @@ function Shell({ children }: { children: ReactNode }) {
 }
 
 function Routed() {
-  const { session, me, recovering } = useAuth();
+  const { session, me, recovering, needsInvite } = useAuth();
   const location = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
+  if (needsInvite && !recovering) return <InviteGate />;
   if (!session || !me || recovering) return <Login recovering={recovering} />;
   return (
     <Shell>
