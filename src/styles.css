@@ -7,7 +7,7 @@
   color-scheme: light;
   --bg: #F3F5F8; --surface: #FFFFFF; --sunk: #E7EBF1; --ink: #0B1220; --muted: #4A5568; --faint: #647084;
   --line: rgba(11,18,32,.10); --dash: rgba(11,18,32,.22); --accent: #2563EB; --accent-soft: rgba(37,99,235,.10); --on-accent: #fff;
-  --danger: #B42318;
+  --danger: #B42318; --mark: #D62839;
   --dock: #0B1220; --dock-ink: #fff; --dock-muted: rgba(255,255,255,.68); --dock-on: rgba(255,255,255,.14); --dock-line: transparent;
   --shadow: 0 1px 2px rgba(11,18,32,.06), 0 8px 24px -8px rgba(11,18,32,.14);
   --cover-shadow: 0 1px 2px rgba(11,18,32,.10), 0 10px 22px -10px rgba(11,18,32,.28);
@@ -21,7 +21,7 @@
   color-scheme: dark;
   --bg: #080C14; --surface: #111927; --sunk: #0E1522; --ink: #EDF1F7; --muted: #AAB5C7; --faint: #8794A9;
   --line: rgba(255,255,255,.10); --dash: rgba(255,255,255,.24); --accent: #6E9BFF; --accent-soft: rgba(110,155,255,.16); --on-accent: #06102A;
-  --danger: #FF8A7A;
+  --danger: #FF8A7A; --mark: #F0475A;
   --dock: #18212F; --dock-ink: #EDF1F7; --dock-muted: rgba(237,241,247,.64); --dock-on: rgba(255,255,255,.10); --dock-line: rgba(255,255,255,.10);
   --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 28px -10px rgba(0,0,0,.6);
   --cover-shadow: 0 1px 2px rgba(0,0,0,.5), 0 12px 24px -10px rgba(0,0,0,.7);
@@ -69,7 +69,7 @@ b, strong { font-weight: 600; }
 .iconbtn { width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; color: var(--muted); position: relative; flex: none; transition: background .15s, color .15s, transform .15s var(--ease); }
 .iconbtn:hover { background: var(--sunk); color: var(--ink); }
 .iconbtn:active { transform: scale(.92); }
-.iconbtn .dot { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+.iconbtn .dot { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 2px var(--bg); }
 .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 26px 0 22px; flex-wrap: wrap; }
 .head.sub { align-items: center; justify-content: flex-start; gap: 8px; padding: 14px 0 18px; flex-wrap: nowrap; }
 .head.sub .iconbtn { margin-left: -12px; }
@@ -441,3 +441,15 @@ button.it { width: 100%; }
 /* Separador "ou" na entrada */
 .or { display: flex; align-items: center; gap: 12px; color: var(--faint); font-size: 12.5px; margin: 2px 0; }
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--dash); }
+
+/* Marca-página: o único vermelho da interface, em poucos pontos (lendo agora, avisos, entrada) */
+.ribbon { position: absolute; left: 16%; bottom: -11px; width: 8px; height: 26px; background: var(--mark); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 4px), 0 100%); pointer-events: none; z-index: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.18)); }
+.grid.dense .ribbon { width: 6px; height: 20px; bottom: -8px; }
+.login-brand .ribbon { left: auto; right: 14%; top: 0; bottom: auto; width: 14px; height: clamp(54px, 16vh, 120px); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 7px), 0 100%); }
+.usermenu .count, .dock .count { background: var(--mark); color: #fff; }
+
+/* Convite por link */
+.invite { display: flex; align-items: center; gap: 16px; justify-content: space-between; padding: 14px 16px; margin: 4px 0 18px; border: 1px dashed var(--dash); border-radius: 14px; }
+.invite p { display: grid; gap: 2px; font-size: 14.5px; }
+.invite p span { color: var(--muted); font-size: 13.5px; }
+.invite .btn { flex: none; }

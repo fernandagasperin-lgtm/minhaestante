@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { rpc, STATUS_VERB, type Entry, type FeedItem } from '../lib/api';
 import { useMe } from '../lib/auth';
-import { Avatar, Avatars, Cover, ErrorNote, firstName, Icon, Loading, Mark, namesOf, Slots, timeAgo } from '../components/ui';
+import { Avatar, Avatars, Cover, ErrorNote, firstName, Icon, InviteButton, Loading, Mark, namesOf, Slots, timeAgo } from '../components/ui';
 
 const MINE = { read: 'Você também leu', reading: 'Você está lendo', want: 'Está na sua lista' };
 
@@ -48,8 +48,9 @@ export default function Home() {
           <div className="chips" style={{ marginTop: hasBooks ? 26 : 0 }}>
             {hasBooks ? (
               <>
-                <Link to="/buscar?aba=pessoas" className="btn primary"><Icon name="users" />Encontrar amigos</Link>
-                <Link to="/buscar" className="btn"><Icon name="plus" />Adicionar um livro</Link>
+                <InviteButton className="btn primary" />
+                <Link to="/buscar?aba=pessoas" className="btn"><Icon name="users" />Encontrar amigos</Link>
+                <Link to="/buscar" className="btn line"><Icon name="plus" />Adicionar um livro</Link>
               </>
             ) : (
               <>

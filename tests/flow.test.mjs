@@ -298,6 +298,7 @@ if (db) {
   const fails = async (fn, args) => { try { await as(fn, args); return ''; } catch (e) { return e.message; } };
   eq('conta do Google nasce sem perfil', (await db.query('select count(*)::int as n from public.profiles where id = $1', [g.id])).rows[0].n, 0);
   eq('"quem sou eu" responde vazio, sem erro', await as('me'), null);
+  check('sem convite, não obtém o código de convite', /invite_required/.test(await fails('invite_code')));
   check('sem convite, não vê o feed', /invite_required/.test(await fails('feed')));
   check('sem convite, não busca pessoas', /invite_required/.test(await fails('search_people', { p_q: 'ana' })));
   check('sem convite, não vê perfis', /invite_required/.test(await fails('get_profile', { p_username: ana.username })));
@@ -307,6 +308,7 @@ if (db) {
   const me = await as('redeem_invite', { p_code: ' Convite-123 ' });
   eq('com o código certo, o perfil é criado com o nome do Google', [me.display_name, me.username], ['Gabi do Google', 'gabidogoogle']);
   check('e o app passa a responder', Array.isArray(await as('feed')));
+  eq('quem participa obtém o código para convidar', await as('invite_code'), 'convite-123');
   eq('informar o código de novo não muda nada', (await as('redeem_invite', { p_code: 'qualquer' })).username, 'gabidogoogle');
   check('por e-mail, sem código, a conta continua não sendo criada',
     !!(await client().auth.signUp({ email: `semconv.${run}@${DOMAIN}`, password: 'senha-de-teste-123', options: { data: { display_name: 'Sem Convite' } } })).error);

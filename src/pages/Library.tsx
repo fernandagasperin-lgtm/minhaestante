@@ -93,6 +93,7 @@ export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Per
             <div key={e.work.id} className="it">
               <div className="wrap">
                 <Link to={`/obra/${e.work.id}`}><Cover title={e.work.title} authors={e.work.authors} url={e.work.cover_url} /></Link>
+                {e.status === 'reading' && <i className="ribbon" aria-hidden="true" />}
                 {e.owned && shelf !== 'owned' && <span className="own">tenho</span>}
                 {e.private && <span className="own left"><Icon name="lock" />privado</span>}
                 {mine && (

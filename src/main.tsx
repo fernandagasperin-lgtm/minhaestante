@@ -4,7 +4,7 @@ import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, use
 import { QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, queryClient, useAuth, useMe } from './lib/auth';
 import { supabase } from './lib/api';
-import { Avatar, Icon, Lettering, Toaster, useMedia, type IconName } from './components/ui';
+import { Avatar, Icon, Lettering, Toaster, useMedia, type IconName, InviteButton } from './components/ui';
 import './styles.css';
 import Login, { InviteGate } from './pages/Login';
 import Home from './pages/Home';
@@ -84,6 +84,7 @@ function Shell({ children }: { children: ReactNode }) {
         <Link to="/perfil"><Icon name="user" />Meu perfil</Link>
         <Link to="/conexoes"><Icon name="users" />Conexões{me.pending_requests > 0 && <b className="count">{me.pending_requests}</b>}</Link>
         <Link to="/conversas"><Icon name="chat" />Conversas{me.unread_messages > 0 && <b className="count">{me.unread_messages}</b>}</Link>
+        <InviteButton className="" />
         <Link to="/importar"><Icon name="upload" />Importar livros</Link>
         <Link to="/ajustes"><Icon name="gear" />Perfil e privacidade</Link>
         {me.is_admin && <Link to="/admin"><Icon name="merge" />Revisar duplicatas</Link>}

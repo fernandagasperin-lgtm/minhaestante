@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { rpc, type Person } from '../lib/api';
-import { ErrorNote, FollowButton, Header, Loading, PersonRow } from '../components/ui';
+import { ErrorNote, FollowButton, Header, InviteButton, Loading, PersonRow } from '../components/ui';
 
 type Data = { following: Person[]; followers: Person[]; requests: Person[] };
 
@@ -16,6 +16,10 @@ export default function Connections() {
   return (
     <>
       <Header back title="Conexões" action={<Link to="/buscar?aba=pessoas" className="btn small primary">Encontrar</Link>} />
+      <div className="invite">
+        <p><b>Chame alguém para a coalé</b><span>Quem abrir o seu link já chega com o convite preenchido.</span></p>
+        <InviteButton className="btn small" label="Compartilhar link" />
+      </div>
       {data.isLoading && <Loading />}
       <ErrorNote error={data.error ?? act.error} />
       {d && (

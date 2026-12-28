@@ -22,6 +22,7 @@ export const ICONS = {
   sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   moon: 'M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z',
   gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1.5-2-3.4-2.3.9-1.7-1L14.6 4h-4l-.4 2.5-1.7 1-2.3-.9-2 3.4L6 12l-1.8 1.5 2 3.4 2.3-.9 1.7 1 .4 2.5h4l.4-2.5 1.7-1 2.3.9 2-3.4z',
+  share: 'M12 15V3.5M7.5 7.5 12 3l4.5 4.5M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5',
   users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8',
   out: 'M9 4H5v16h4M16 8l4 4-4 4M20 12H9',
   grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
@@ -226,6 +227,31 @@ export function Slots({ count = 6, to = '/buscar' }: { count?: number; to?: stri
 export const Loading = () => <p className="muted pad" role="status">Carregando…</p>;
 export const ErrorNote = ({ error }: { error: unknown }) =>
   error ? <p className="error" role="alert">{error instanceof Error ? error.message : 'Algo deu errado.'}</p> : null;
+
+/** Gera o link de convite e entrega: folha de compartilhar no celular, cópia no computador. */
+export function InviteButton({ className = 'btn', label = 'Convidar alguém' }: { className?: string; label?: string }) {
+  const [busy, setBusy] = useState(false);
+  async function share() {
+    setBusy(true);
+    try {
+      const code = await rpc<string | null>('invite_code');
+      const url = window.location.origin + import.meta.env.BASE_URL + (code ? `?convite=${encodeURIComponent(code)}` : '');
+      const text = 'Estou usando a coalé para guardar minhas leituras e ver o que os amigos estão lendo. Entra por este link:';
+      if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+        try { await navigator.share({ title: 'coalé', text, url }); return; } catch (e) {
+          if (e instanceof DOMException && e.name === 'AbortError') return;
+        }
+      }
+      await navigator.clipboard.writeText(url);
+      toast('Link de convite copiado');
+    } catch {
+      toast('Não foi possível gerar o link agora');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <button type="button" className={className} onClick={share} disabled={busy}><Icon name="share" />{label}</button>;
+}
 
 /** Grade de capas simples. */
 export function BookGrid({ books, start }: { books: { work: WorkCard; note?: string | null; tag?: ReactNode }[]; start?: boolean }) {
