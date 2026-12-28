@@ -8,6 +8,6 @@ cd dist
 rm -rf .git
 git init -q -b gh-pages
 git add -A
-git -c user.name="Estante" -c user.email="noreply@github.com" commit -q -m "Publicar site"
+git -c user.name="coale" -c user.email="noreply@github.com" commit -q -m "Publicar site"
 git push -f "$(git -C .. remote get-url origin)" gh-pages
 rm -rf .git
