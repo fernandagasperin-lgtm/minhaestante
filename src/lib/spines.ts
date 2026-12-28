@@ -141,7 +141,7 @@ export async function read(img: Pixels, box: Box, run: Run, chars: string[]): Pr
   for (const flip of [!natural, natural]) {
     const r = decode(await run(strip(img, box, flip)), chars);
     if (r.text && r.score > best.score) { best = r; angle = box.angle + (flip ? Math.PI : 0); }
-    if (best.score > 0.93 && best.text.length > 5) break;
+    if (best.score > 0.85 && best.text.length > 3) break;
   }
   return { ...box, angle, ...best };
 }
@@ -230,7 +230,9 @@ export function judge(book: Bookish, spine: string, beside = ''): { level: 'sure
     // Livro cujo título é o próprio autor da lombada ("Resumo de…", biografias) não conta.
     const own = weight(key.filter((w) => !people.some((p) => close(p, w)) && has(w, words, glued)));
     const extra = weight(all.filter((w) => !has(w, words, glued))) / weight(all);
-    const score = cover + explained + (author ? 0.6 : 0) - extra * 0.4;
+    // Palavra idêntica vale um pouco mais: separa o original da tradução (Habit / Hábito).
+    const exact = weight(key.filter((w) => words.includes(w))) / weight(key);
+    const score = cover + explained + (author ? 0.6 : 0) - extra * 0.4 + exact * 0.05;
     let level: 'sure' | 'maybe' | 'no' = 'no';
     if (cover >= 0.75 && own >= 3) {
       if (author && explained >= 0.5) level = 'sure';
@@ -243,15 +245,14 @@ export function judge(book: Bookish, spine: string, beside = ''): { level: 'sure
 }
 
 export type Judged<B> = { book: B; level: 'sure' | 'maybe'; score: number; edition: boolean; typed: string };
-export type Sources<B> = { library: (q: string) => Promise<B[]>; google: (q: string) => Promise<B[]> };
-
 /** O melhor resultado para o que está escrito, se algum conferir. */
-function pick<B extends Bookish>(books: B[], typed: string, beside: string): Judged<B> | null {
+export function pick<B extends Bookish>(books: B[], typed: string, beside: string): Judged<B> | null {
   const words = keywords(typed);
   // Só o nome de um autor ("Roger Scruton") traria a biografia dele, não um livro da estante.
   const onlyName = books.some((b) => b.authors.split(',').some((n) => { const k = keywords(n); return k.length > 1 && words.every((w) => k.some((x) => close(x, w))); }));
   let best: Judged<B> | null = null;
   for (const book of books) {
+    if (!book.authors.trim()) continue; // ficha incompleta não ajuda a conferir
     const j = judge(book, typed, beside);
     if (j.level === 'no' || (onlyName && j.level === 'maybe')) continue;
     if (!best || (j.level === 'sure' && best.level === 'maybe') || (j.level === best.level && j.score > best.score)) best = { book, ...j, level: j.level, typed };
@@ -259,24 +260,9 @@ function pick<B extends Bookish>(books: B[], typed: string, beside: string): Jud
   return best;
 }
 
-/** Procura os livros de uma lombada: a biblioteca aberta primeiro, o Google só no que ela não resolver. */
-export async function identify<B extends Bookish>(spine: Line[], beside: string, from: Sources<B>): Promise<Judged<B>[]> {
-  const typed = spineText(spine);
-  let best = pick(await from.library(typed), typed, beside);
-  if (best?.level === 'sure' || (best && best.score >= 1.9)) return [best];
-  // Pilhas encostadas saem numa faixa só: procura cada pedaço, com o resto servindo para conferir o autor.
-  const parts = spine.length > 1 ? spine.map((l) => spineText([l])).filter(searchable).sort((a, b) => b.length - a.length).slice(0, 2) : [];
-  const found: Judged<B>[] = [];
-  for (const part of parts) {
-    const hit = pick(await from.google(`intitle:"${part}"`), part, `${typed} ${beside}`);
-    if (hit) found.push(hit);
-  }
-  if (found.some((f) => f.level === 'sure')) return found.filter((f) => f.level === 'sure');
-  const loose = pick(await from.google(typed), typed, beside);
-  if (loose && (!best || loose.level === 'sure' || loose.score > best.score)) best = loose;
-  if (!best && !parts.length) best = pick(await from.google(`intitle:"${typed}"`), typed, beside);
-  return best ? [best] : found;
-}
+/** Pedaços de uma mesma faixa, do mais comprido ao mais curto: pilhas encostadas saem numa faixa só. */
+export const pieces = (spine: Line[]) => (spine.length > 1
+  ? spine.map((l) => spineText([l])).filter(searchable).sort((a, b) => b.length - a.length) : []);
 
 /** Texto das lombadas vizinhas, para conferir o autor que ficou em outra faixa. */
 export function neighbours(spine: Line[], all: Line[][]): string {

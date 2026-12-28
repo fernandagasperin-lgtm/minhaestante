@@ -266,7 +266,13 @@ export const fromLibrary = async (q: string) => {
   if (!res.ok) throw new Error('A Open Library não respondeu.');
   return ((await res.json()).docs ?? []).map(fromOl) as BookInput[];
 };
-export const fromGoogleBooks = (q: string) => googleSearch(q, 8);
+export const fromGoogleBooks = async (q: string) => {
+  if (!GOOGLE_KEY) return [];
+  const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=8&printType=books&key=${GOOGLE_KEY}`);
+  if (!res.ok) throw new Error('O Google Books não respondeu.');
+  return ((await res.json()).items ?? []).map(fromGoogle).filter((v: BookInput) => v.title) as BookInput[];
+};
+export const fromWikidata = (q: string) => viaWikidata(q);
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

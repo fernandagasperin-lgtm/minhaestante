@@ -8,7 +8,7 @@
     "dev:db": "node dev/server.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node tests/flow.test.mjs && node tests/csv.test.mjs"
+    "test": "node tests/flow.test.mjs && node tests/csv.test.mjs && node tests/spines.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.3",
