@@ -53,7 +53,7 @@ export default function ProfilePage() {
                 {p.is_me ? (
                   <>
                     <Link to="/ajustes" className="btn small">Editar perfil</Link>
-                    <Link to="/conexoes" className="btn small line">
+                    <Link to="/amigos" className="btn small line">
                       <Icon name="users" />Conexões{me.pending_requests > 0 && <b className="count">{me.pending_requests}</b>}
                     </Link>
                   </>
@@ -65,10 +65,10 @@ export default function ProfilePage() {
           {!p.is_me && !p.can_view && (
             <p className="muted pad" style={{ maxWidth: '46ch' }}>
               {p.visibility === 'private'
-                ? 'Esta pessoa mantém a biblioteca privada.'
+                ? 'Esta pessoa mantém a estante privada.'
                 : p.i_follow === 'pending'
-                  ? 'Solicitação enviada. A biblioteca aparece quando ela for aceita.'
-                  : 'A biblioteca é visível apenas para amigos aprovados. Peça para seguir.'}
+                  ? 'Solicitação enviada. A estante aparece quando ela for aceita.'
+                  : 'A estante é visível apenas para amigos aprovados. Peça para seguir.'}
             </p>
           )}
           {x && x.favorites.length > 0 && (

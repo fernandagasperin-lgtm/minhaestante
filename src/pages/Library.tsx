@@ -7,15 +7,14 @@ import {
 } from '../components/ui';
 import { Popover, Select } from '../components/pickers';
 
-export type Shelf = 'read' | 'reading' | 'want' | 'owned';
-// Lidos primeiro: é o que os amigos mais procuram na estante de alguém.
-const SHELVES: { key: Shelf; label: string }[] = [
-  { key: 'read', label: 'Lidos' },
+// Situação de leitura é uma coisa; ter o livro e gostar dele são filtros à parte; estantes próprias são coleções.
+type Situation = 'all' | 'reading' | 'read' | 'want';
+const SITUATIONS: { key: Situation; label: string }[] = [
+  { key: 'all', label: 'Todos' },
   { key: 'reading', label: 'Lendo' },
+  { key: 'read', label: 'Lidos' },
   { key: 'want', label: 'Quero ler' },
-  { key: 'owned', label: 'Tenho' },
 ];
-const inShelf = (e: Entry, s: Shelf) => (s === 'owned' ? e.owned : e.status === s);
 
 /** Mudar o estado de leitura ou a posse sem abrir a página do livro. */
 /** Em quais das minhas estantes personalizadas este livro está. */
@@ -26,7 +25,7 @@ export function ShelfToggles({ workId }: { workId: string }) {
     mutationFn: (v: { shelf: string; on: boolean }) => rpc('set_shelf_item', { p_shelf: v.shelf, p_work: workId, p_on: v.on }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['shelves'] }),
   });
-  if (!shelves.data?.length) return null;
+  if (!shelves.data?.length) return <p className="muted small">Você ainda não criou estantes. Crie uma em Estante → Minhas estantes.</p>;
   return (
     <div className="chips shelfchips">
       {shelves.data.map((s) => {
@@ -71,7 +70,7 @@ function ShelfForm({ shelf, onClose }: { shelf: CustomShelf | 'new' | null; onCl
         <ErrorNote error={save.error ?? remove.error} />
         <div className="foot">
           {id
-            ? <button type="button" className="btn danger" disabled={remove.isPending} onClick={() => { if (window.confirm('Apagar esta estante? Os livros continuam na sua biblioteca.')) remove.mutate(); }}><Icon name="trash" />Apagar</button>
+            ? <button type="button" className="btn danger" disabled={remove.isPending} onClick={() => { if (window.confirm('Apagar esta estante? Os livros continuam com você.')) remove.mutate(); }}><Icon name="trash" />Apagar</button>
             : <button type="button" className="btn" onClick={() => onClose()}>Cancelar</button>}
           <button className="btn primary" disabled={save.isPending}>Salvar</button>
         </div>
@@ -114,8 +113,10 @@ const lastName = (authors: string) => (authors.split(',')[0].trim().split(/\s+/)
 
 export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Person, 'id' | 'username' | 'display_name' | 'avatar_url'> }) {
   const mine = !owner;
-  const firstFilled = SHELVES.find((s) => entries.some((e) => inShelf(e, s.key)))?.key ?? 'read';
-  const [picked, setPicked] = useState<string | null>(null);
+  const [situation, setSituation] = useState<Situation>('all');
+  const [onlyOwned, setOnlyOwned] = useState(false);
+  const [onlyFav, setOnlyFav] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>('recent');
   const [form, setForm] = useState<CustomShelf | 'new' | null>(null);
   const custom = useQuery({
@@ -124,11 +125,15 @@ export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Per
   });
   const [dense, setDense] = useState(false);
   const [quick, setQuick] = useState<{ work: WorkCard; anchor: HTMLElement } | null>(null);
-  const shelf = picked ?? firstFilled;
-  const own = custom.data?.find((s) => `s:${s.id}` === shelf);
-  const base: { work: WorkCard; e?: Entry }[] = own
+  const own = custom.data?.find((s) => s.id === open);
+  const scope: { work: WorkCard; e?: Entry }[] = own
     ? own.works.map((w) => ({ work: w, e: entries.find((x) => x.work.id === w.id) }))
-    : entries.filter((e) => inShelf(e, shelf as Shelf)).map((e) => ({ work: e.work, e }));
+    : entries.map((e) => ({ work: e.work, e }));
+  const extra = ({ e }: { e?: Entry }) => (!onlyOwned || !!e?.owned) && (!onlyFav || !!e?.favorite);
+  const base = scope.filter((x) => (situation === 'all' || x.e?.status === situation) && extra(x));
+  const filtered = situation !== 'all' || onlyOwned || onlyFav;
+  const clear = () => { setSituation('all'); setOnlyOwned(false); setOnlyFav(false); };
+  const count = (n: number) => `${n} ${n === 1 ? 'livro' : 'livros'}`;
   const list = sort === 'recent' ? base : [...base].sort((a, b) =>
     sort === 'title' ? a.work.title.localeCompare(b.work.title, 'pt')
       : sort === 'author' ? lastName(a.work.authors).localeCompare(lastName(b.work.authors), 'pt')
@@ -158,10 +163,16 @@ export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Per
           <div className="sec"><Avatars people={[owner]} size={26} /><h2 className="h2">Estante de {firstName(owner)}</h2></div>
         </>
       )}
+      {own && (
+        <div className="shelfopen">
+          <button className="more" onClick={() => { setOpen(null); clear(); }}><Icon name="back" />{mine ? 'Toda a estante' : `Estante de ${firstName(owner!)}`}</button>
+          <h2 className="h2">{own.name}<small className="num">{count(own.works.length)}</small></h2>
+          {mine && <button className="more" onClick={() => setForm(own)}>Editar estante</button>}
+        </div>
+      )}
       <div className="shelfbar">
-        <Seg className="scrollx" label="Categorias" value={shelf} onChange={setPicked}
-          options={[...SHELVES.map((s) => ({ value: s.key as string, label: s.label, count: entries.filter((e) => inShelf(e, s.key)).length })),
-            ...(custom.data ?? []).map((s) => ({ value: `s:${s.id}`, label: s.name, count: s.works.length }))]} />
+        <Seg className="scrollx" label="Situação de leitura" value={situation} onChange={setSituation}
+          options={SITUATIONS.map((s) => ({ value: s.key, label: s.label, count: scope.filter((x) => (s.key === 'all' || x.e?.status === s.key) && extra(x)).length }))} />
         <div className="tools">
           <Select quiet align="end" label="Ordenar" value={sort} onChange={setSort} width={196}
             options={[{ value: 'recent', label: 'Recentes' }, { value: 'title', label: 'Título' }, { value: 'author', label: 'Autor' }, { value: 'finished', label: 'Ano de conclusão' }]} />
@@ -169,13 +180,26 @@ export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Per
           options={[{ value: 'cozy', label: <Icon name="grid" />, title: 'Capas grandes' }, { value: 'dense', label: <Icon name="dense" />, title: 'Capas pequenas' }]} />
         </div>
       </div>
-      {mine && (
-        <div className="shelfnote">
-          {own ? <button className="more" onClick={() => setForm(own)}>Editar “{own.name}”</button> : <span />}
-          <button className="more" onClick={() => setForm('new')}><Icon name="plus" />Nova estante</button>
+      <div className="shelffilters">
+        <span className="label">Filtros</span>
+        <button className={`chip ${onlyOwned ? 'on' : ''}`} aria-pressed={onlyOwned} onClick={() => setOnlyOwned(!onlyOwned)}>
+          <Icon name={onlyOwned ? 'check' : 'box'} />{mine ? 'Tenho' : 'Tem o livro'}
+        </button>
+        <button className={`chip ${onlyFav ? 'on' : ''}`} aria-pressed={onlyFav} onClick={() => setOnlyFav(!onlyFav)}>
+          <Icon name={onlyFav ? 'check' : 'star'} />Favoritos
+        </button>
+        {filtered && <button className="more" onClick={clear}>Limpar</button>}
+      </div>
+      {list.length === 0 ? (
+        <div className="shelfvoid">
+          {filtered ? (
+            <><p className="muted">Nenhum livro com esses filtros.</p><button className="btn small" onClick={clear}>Ver todos</button></>
+          ) : own && mine ? (
+            <><p className="muted">Esta estante ainda está vazia. Para guardar um livro aqui, toque na marca sobre a capa dele e escolha “{own.name}”.</p>
+              <button className="btn small" onClick={() => setOpen(null)}>Escolher na minha estante</button></>
+          ) : <p className="muted">Nenhum livro aqui.</p>}
         </div>
-      )}
-      {list.length === 0 ? <p className="muted pad">Nenhum livro aqui.</p> : (
+      ) : (
         <div className={`grid ${dense ? 'dense' : ''}`}>
           {list.map(({ work, e }) => (
             <div key={work.id} className="it">
@@ -196,15 +220,38 @@ export function Shelves({ entries, owner }: { entries: Entry[]; owner?: Pick<Per
               <Link to={`/obra/${work.id}`} className="meta">
                 <b>{e?.private && <Icon name="lock" />}{work.title}</b>
                 <span>{owner && e?.my_status ? `Você: ${SHORT_LABEL[e.my_status].toLowerCase()}` : e?.status === 'reading' && (e.page_now > 0) ? progressLabel(e) : work.authors}</span>
-                {e?.owned && shelf !== 'owned' && <span className="tiny">Tenho{e.private ? ' · escondido' : ''}</span>}
-                {e?.private && !(e.owned && shelf !== 'owned') && <span className="tiny">Escondido dos outros</span>}
+                {e?.owned && !onlyOwned && <span className="tiny">Tenho{e.private ? ' · escondido' : ''}</span>}
+                {e?.private && !(e.owned && !onlyOwned) && <span className="tiny">Escondido dos outros</span>}
               </Link>
             </div>
           ))}
         </div>
       )}
+      {!own && (mine || (custom.data?.length ?? 0) > 0) && (
+        <section className="myshelves">
+          <div className="sec">
+            <h2 className="h2">{mine ? 'Minhas estantes' : `Estantes de ${firstName(owner!)}`}</h2>
+            {mine && <button className="btn small" onClick={() => setForm('new')}><Icon name="plus" />Nova estante</button>}
+          </div>
+          {mine && custom.data?.length === 0 && (
+            <p className="muted">Estantes são coleções suas — “Para reler”, “Poesia”, “Emprestados” — e não dependem de o livro estar lido ou não.</p>
+          )}
+          <div className="shelfcards">
+            {custom.data?.map((s) => (
+              <button key={s.id} className="shelfcard" onClick={() => { clear(); setOpen(s.id); window.scrollTo({ top: 0 }); }}>
+                <span className="minis">
+                  {s.works.slice(0, 3).map((w) => <Cover key={w.id} title={w.title} authors={w.authors} url={w.cover_url} size="sm" />)}
+                  {s.works.length === 0 && <i />}
+                </span>
+                <span className="t"><b>{s.visibility === 'private' && <Icon name="lock" />}{s.name}</b><small className="num">{count(s.works.length)}</small></span>
+                <Icon name="next" />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       {mine && <QuickSheet work={quick?.work ?? null} anchor={quick?.anchor ?? null} entry={entries.find((e) => e.work.id === quick?.work.id)} onClose={() => setQuick(null)} />}
-      {mine && <ShelfForm shelf={form} onClose={(deleted) => { setForm(null); if (deleted) setPicked(null); }} />}
+      {mine && <ShelfForm shelf={form} onClose={(deleted) => { setForm(null); if (deleted) setOpen(null); }} />}
     </>
   );
 }
@@ -215,10 +262,10 @@ export default function Library() {
   return (
     <>
       <div className="head">
-        <h1 className="h1">Estante{lib.data && n > 0 && <small className="num">{n} {n === 1 ? 'livro' : 'livros'}</small>}</h1>
+        <h1 className="h1">Minha estante{lib.data && n > 0 && <small className="num">{n} {n === 1 ? 'livro' : 'livros'}</small>}</h1>
         <div className="head-action">
           <Link to="/importar" className="btn"><Icon name="upload" />Importar</Link>
-          <Link to="/buscar" className="btn primary"><Icon name="plus" />Adicionar</Link>
+          <Link to="/buscar" className="btn primary"><Icon name="plus" />Adicionar livro</Link>
         </div>
       </div>
       {lib.isLoading && <Loading />}

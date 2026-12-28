@@ -317,7 +317,7 @@ export function formatFinished(iso: string) {
   return m ? `${MONTHS[m - 1]} de ${y}` : String(y);
 }
 
-function FinishedDate({ value, busy, save }: { value: string | null; busy: boolean; save: (v: string | null) => void }) {
+export function FinishedDate({ value, busy, save }: { value: string | null; busy: boolean; save: (v: string | null) => void }) {
   const { y, m, d } = finishedParts(value);
   const now = new Date();
   const thisYear = now.getFullYear();

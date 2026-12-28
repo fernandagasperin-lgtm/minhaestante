@@ -279,7 +279,7 @@ export function ClubPage() {
         </div>
         <div className="dfoot">
           <button className="btn line danger"
-            onClick={() => { if (window.confirm('Sair deste clube?')) run('leave_club', { p_id: c.id }, 'Você saiu do clube', () => navigate('/leituras?aba=clubes', { replace: true })); }}>
+            onClick={() => { if (window.confirm('Sair deste clube?')) run('leave_club', { p_id: c.id }, 'Você saiu do clube', () => navigate('/amigos?aba=clubes', { replace: true })); }}>
             Sair do clube
           </button>
         </div>

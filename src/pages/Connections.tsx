@@ -1,11 +1,14 @@
-import { Link } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { rpc, type Person } from '../lib/api';
-import { ErrorNote, FollowButton, Header, InviteButton, Loading, PersonRow } from '../components/ui';
+import { ErrorNote, FollowButton, Loading, PersonRow } from '../components/ui';
 
 type Data = { following: Person[]; followers: Person[]; requests: Person[] };
 
-export default function Connections() {
+/** Endereço antigo: as conexões agora vivem em Amigos. */
+export default function Connections() { return <Navigate to="/amigos" replace />; }
+
+export function ConnectionsBody() {
   const qc = useQueryClient();
   const data = useQuery({ queryKey: ['connections'], queryFn: () => rpc<Data>('connections') });
   const act = useMutation({
@@ -15,14 +18,17 @@ export default function Connections() {
   const d = data.data;
   return (
     <>
-      <Header back title="Conexões" action={<Link to="/buscar?aba=pessoas" className="btn small primary">Encontrar</Link>} />
-      <div className="invite">
-        <p><b>Convide alguém que você gostaria de encontrar por aqui.</b><span>Quem abrir o seu link já chega com o convite aplicado.</span></p>
-        <InviteButton className="btn small" label="Convidar" />
-      </div>
       {data.isLoading && <Loading />}
       <ErrorNote error={data.error ?? act.error} />
-      {d && (
+      {d && d.following.length === 0 && d.followers.length === 0 && d.requests.length === 0 && (
+        <section className="card friendsempty">
+          <div>
+            <h3 className="h2">Quem você gostaria de encontrar aqui?</h3>
+            <p className="muted">Siga alguém para ver a estante dela, descobrir livros em comum e pedir uma opinião. Procure quem já está aqui ou convide alguém.</p>
+          </div>
+        </section>
+      )}
+      {d && (d.following.length > 0 || d.followers.length > 0 || d.requests.length > 0) && (
         <>
           {d.requests.length > 0 && (
             <section className="block">

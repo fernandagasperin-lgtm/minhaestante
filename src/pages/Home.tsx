@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { rpc, STATUS_VERB, type Challenge, type ClubRow, type FeedItem, type Goal, type Overview } from '../lib/api';
+import { rpc, STATUS_VERB, type Challenge, type ClubRow, type Entry, type FeedItem, type Goal, type Overview } from '../lib/api';
 import { useMe } from '../lib/auth';
 import { Avatar, Avatars, Bar, Cover, ErrorNote, firstName, Icon, InviteButton, Loading, Mark, namesOf, openLog, progressLabel, percentOf, timeAgo, todayIso } from '../components/ui';
 import { ReadingRow } from '../components/Reading';
@@ -18,6 +18,9 @@ export default function Home() {
   const goals = useQuery({ queryKey: ['goals', 'me'], queryFn: () => rpc<Goal[]>('goals') });
   const challenges = useQuery({ queryKey: ['challenges'], queryFn: () => rpc<Challenge[]>('challenges') });
   const clubs = useQuery({ queryKey: ['clubs'], queryFn: () => rpc<ClubRow[]>('clubs') });
+  const lib = useQuery({ queryKey: ['library', 'me'], queryFn: () => rpc<Entry[]>('library') });
+  // Quem acabou de chegar não recebe metas e semanas zeradas: recebe o primeiro passo.
+  const fresh = lib.data?.length === 0;
   const reading = over.data?.reading ?? [];
   const main = reading[0];
   const goal = goals.data?.find((g) => g.kind === 'books') ?? goals.data?.[0];
@@ -45,7 +48,7 @@ export default function Home() {
   return (
     <>
       {me.pending_requests > 0 && (
-        <Link to="/conexoes" className="banner">
+        <Link to="/amigos" className="banner">
           {me.pending_requests === 1 ? '1 pessoa quer' : `${me.pending_requests} pessoas querem`} seguir você
           <span>Ver</span>
         </Link>
@@ -54,7 +57,15 @@ export default function Home() {
         <h1 className="h1">Olá, {firstName(me)}.</h1>
       </div>
 
-      <div className="homegrid">
+      {fresh && (
+        <section className="arrive">
+          <h2>Sua estante começa aqui.</h2>
+          <p className="muted">Adicione um livro que você está lendo, já leu ou quer ler.</p>
+          <Link to="/buscar" className="btn primary"><Icon name="plus" />Adicionar meu primeiro livro</Link>
+          <p className="small muted">Já tem uma lista de livros? <Link to="/importar" className="link">Importe sua estante.</Link></p>
+        </section>
+      )}
+      {!fresh && <div className="homegrid">
         <div className="maincol">
         <section className="card">
           <div className="cardhead"><span className="label">Continuar lendo</span><Link to="/biblioteca" className="more">Minha estante</Link></div>
@@ -63,8 +74,8 @@ export default function Home() {
             <div className="startread">
               <p className="muted">Nenhum livro em andamento.</p>
               <div className="chips">
-                <Link to="/buscar" className="btn primary"><Icon name="search" />Buscar um livro</Link>
-                <Link to="/importar" className="btn"><Icon name="upload" />Trazer vários</Link>
+                <Link to="/biblioteca" className="btn primary"><Icon name="library" />Escolher na minha estante</Link>
+                <Link to="/buscar" className="btn"><Icon name="search" />Buscar um livro</Link>
               </div>
             </div>
           )}
@@ -121,7 +132,7 @@ export default function Home() {
             )}
           </section>
           <section className="card">
-            <div className="cardhead"><span className="label">Esta semana</span><Link to="/leituras" className="more">Calendário</Link></div>
+            <div className="cardhead"><span className="label">Esta semana</span><Link to="/leituras" className="more">Diário</Link></div>
             <div className="week" role="img" aria-label={`${weekDays} ${weekDays === 1 ? 'dia' : 'dias'} com leitura nesta semana, de domingo a sábado`}>
               {week.map((d) => <span key={d.iso} className={`${d.on ? 'on' : ''} ${d.today ? 'today' : ''} ${d.future ? 'future' : ''}`}><i />{d.letter}</span>)}
             </div>
@@ -138,16 +149,16 @@ export default function Home() {
             );
           })}
         </div>
-      </div>
+      </div>}
 
-      <div className="head friends"><h2 className="h1 sm">Entre amigos</h2></div>
+      <div className="head friends"><h2 className="h1 sm">Entre amigos</h2>{items.length > 0 && <Link to="/amigos" className="more">Pessoas, conversas e clubes<Icon name="next" /></Link>}</div>
       {feed.isLoading && <Loading />}
       <ErrorNote error={feed.error} />
       {feed.isSuccess && items.length === 0 && (
         <section className="card friendsempty">
           <div>
-            <h3 className="h2">Estantes que se encontram.</h3>
-            <p className="muted">Encontre quem já está aqui ou convide alguém que você gostaria de encontrar.</p>
+            <h3 className="h2">Quem você gostaria de encontrar aqui?</h3>
+            <p className="muted">Siga alguém para ver o que essa pessoa está lendo, achar livros em comum e pedir uma opinião.</p>
           </div>
           <div className="chips">
             <Link to="/buscar?aba=pessoas" className="btn primary"><Icon name="users" />Encontrar amigos</Link>

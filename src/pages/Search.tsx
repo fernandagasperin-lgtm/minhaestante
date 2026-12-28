@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { rpc, type BookInput, type CatalogHit, type Person, type Status, type WorkPage } from '../lib/api';
 import { cleanIsbn, displayCover, displayTitle, hasGoogle, lookupIsbn, searchExternal } from '../lib/books';
-import { Avatars, Cover, ErrorNote, FollowButton, Icon, Loading, Mark, namesOf, PersonRow, SHORT_LABEL } from '../components/ui';
+import { Avatars, Cover, ErrorNote, FollowButton, Icon, InviteButton, Loading, Mark, namesOf, PersonRow, Seg, SHORT_LABEL } from '../components/ui';
 
 function useDebounced<T>(value: T, ms: number) {
   const [v, setV] = useState(value);
@@ -35,13 +35,13 @@ function FriendLines({ workId, count }: { workId: string; count: number }) {
   );
 }
 
-function BookTile({ title, authors, cover, friends, status, workId, onClick }: {
-  title: string; authors: string; cover: string | null; friends: number; status: Status | null; workId?: string; onClick: () => void;
+function BookTile({ title, authors, cover, friends, status, workId, edition, onClick }: {
+  title: string; authors: string; cover: string | null; friends: number; status: Status | null; workId?: string; edition?: string; onClick: () => void;
 }) {
   return (
     <button className="it tile" onClick={onClick}>
       <Cover title={title} authors={authors} url={cover} />
-      <span className="meta"><b>{title}</b><span>{authors}</span></span>
+      <span className="meta"><b>{title}</b><span>{authors}</span>{edition && <span className="tiny">{edition}</span>}</span>
       {friends > 0 && workId && <FriendLines workId={workId} count={friends} />}
       {status && <div className="soc you"><span>Você: {SHORT_LABEL[status].toLowerCase()}</span></div>}
     </button>
@@ -75,9 +75,12 @@ function Books({ q }: { q: string }) {
 
   if (term.length < 2) {
     return (
-      <div className="chips">
-        <Link to="/escanear" className="btn"><Icon name="barcode" />Ler código de barras</Link>
-        <Link to="/importar" className="btn"><Icon name="upload" />Importar vários livros</Link>
+      <div className="searchhint">
+        <p className="muted">Escreva o título ou o autor. Ao abrir o livro, você escolhe se quer ler, está lendo ou já leu.</p>
+        <div className="chips">
+          <Link to="/escanear" className="btn"><Icon name="barcode" />Escanear o código de barras</Link>
+          <Link to="/importar" className="btn"><Icon name="upload" />Adicionar vários de uma vez</Link>
+        </div>
       </div>
     );
   }
@@ -105,6 +108,7 @@ function Books({ q }: { q: string }) {
           <div className="grid start">
             {outside.data.map(({ book, match }, i) => (
               <BookTile key={i} title={displayTitle(book)} authors={book.authors} cover={displayCover(book)}
+                edition={[book.publisher, book.edition_year ?? book.year].filter(Boolean).join(' · ') || undefined}
                 friends={match?.friends ?? 0} status={match?.my_status ?? null} workId={match?.work_id}
                 onClick={() => (match ? navigate(`/obra/${match.work_id}`) : navigate('/livro', { state: { book } }))} />
             ))}
@@ -138,13 +142,17 @@ function People({ q }: { q: string }) {
     queryKey: ['people', term], enabled: term.length >= 2,
     queryFn: () => rpc<Person[]>('search_people', { p_q: term }),
   });
-  if (term.length < 2) return <p className="muted">Procure pelo nome ou pelo @usuário de quem você conhece.</p>;
+  const invite = (
+    <div className="outside"><span>A pessoa ainda não está na coalé?</span><InviteButton className="btn small" label="Convidar alguém" /></div>
+  );
+  if (term.length < 2) return <div className="searchhint"><p className="muted">Procure pelo nome ou pelo @usuário de quem você conhece.</p>{invite}</div>;
   return (
     <div className="list">
       {people.isLoading && <Loading />}
       <ErrorNote error={people.error} />
       {people.data?.length === 0 && <p className="muted pad">Ninguém encontrado com esse nome.</p>}
       {people.data?.map((p) => <PersonRow key={p.id} person={p}><FollowButton person={p} /></PersonRow>)}
+      {people.isSuccess && invite}
     </div>
   );
 }
@@ -159,22 +167,26 @@ export default function Search() {
     if (next.aba !== undefined) next.aba === 'pessoas' ? p.set('aba', 'pessoas') : p.delete('aba');
     setParams(p, { replace: true });
   };
+  // Cada aba guarda o seu termo: o nome de uma pessoa não vira busca de livro, e vice-versa.
+  const kept = useRef({ livros: '', pessoas: '' });
+  const go = (next: 'livros' | 'pessoas') => {
+    if (next === tab) return;
+    kept.current[tab] = q;
+    set({ aba: next, q: kept.current[next] });
+  };
   return (
     <>
       <div className="head">
-        <h1 className="h1">{q.trim() ? <><span className="muted">Busca por</span> “{q.trim()}”</> : tab === 'livros' ? 'Encontre um livro' : 'Encontre pessoas'}</h1>
-        <div className="chips">
-          <button className={`chip ${tab === 'livros' ? 'on' : ''}`} aria-pressed={tab === 'livros'} onClick={() => set({ aba: 'livros' })}>Livros</button>
-          <button className={`chip ${tab === 'pessoas' ? 'on' : ''}`} aria-pressed={tab === 'pessoas'} onClick={() => set({ aba: 'pessoas' })}>Pessoas</button>
-        </div>
+        <h1 className="h1">Buscar</h1>
       </div>
-      {(
+      <div className="searchtop">
+        <Seg label="O que buscar" value={tab} onChange={go} options={[{ value: 'livros', label: 'Livros' }, { value: 'pessoas', label: 'Pessoas' }]} />
         <div className="searchbar">
           <Icon name="search" />
-          <input type="search" value={q} onChange={(e) => set({ q: e.target.value })} autoFocus enterKeyHint="search"
-            placeholder={tab === 'livros' ? 'Título, autor ou ISBN' : 'Nome ou @usuário'} aria-label="Buscar" />
+          <input key={tab} type="search" value={q} onChange={(e) => set({ q: e.target.value })} autoFocus enterKeyHint="search"
+            placeholder={tab === 'livros' ? 'Título, autor ou ISBN' : 'Nome ou @usuário'} aria-label={tab === 'livros' ? 'Buscar livros' : 'Buscar pessoas'} />
         </div>
-      )}
+      </div>
       {tab === 'livros' ? <Books q={q} /> : <People q={q} />}
     </>
   );

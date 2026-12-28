@@ -253,7 +253,7 @@ export function ChallengePage() {
   const [editing, setEditing] = useState(false);
   const leave = useMutation({
     mutationFn: () => rpc('leave_challenge', { p_id: id }),
-    onSuccess: () => { toast(q.data?.is_owner ? 'Desafio encerrado' : 'Você saiu do desafio'); qc.invalidateQueries(); navigate('/leituras?aba=desafios', { replace: true }); },
+    onSuccess: () => { toast(q.data?.is_owner ? 'Desafio encerrado' : 'Você saiu do desafio'); qc.invalidateQueries(); navigate('/amigos?aba=desafios', { replace: true }); },
   });
   if (q.isLoading) return <><Header back /><Loading /></>;
   const c = q.data;

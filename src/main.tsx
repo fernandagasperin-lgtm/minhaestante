@@ -23,6 +23,7 @@ import Shelf from './pages/Shelf';
 import Admin from './pages/Admin';
 import Privacy from './pages/Privacy';
 import Readings from './pages/Readings';
+import Friends from './pages/Friends';
 import { ChallengePage } from './pages/Challenges';
 import { ClubPage } from './pages/Clubs';
 
@@ -80,8 +81,9 @@ function JoinGate() {
 const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Início', icon: 'home' },
   { to: '/buscar', label: 'Buscar', icon: 'search' },
-  { to: '/leituras', label: 'Leituras', icon: 'book' },
   { to: '/biblioteca', label: 'Estante', icon: 'library' },
+  { to: '/leituras', label: 'Diário', icon: 'calendar' },
+  { to: '/amigos', label: 'Amigos', icon: 'users' },
 ];
 
 type Theme = 'light' | 'dark';
@@ -115,11 +117,11 @@ function Shell({ children }: { children: ReactNode }) {
     <div className="shell">
       <header className="top">
         <Link className="brand" to="/" aria-label="coalé — Início"><Lettering /><span className="slogan">{SLOGAN}</span></Link>
-        <Link className="iconbtn" to="/conversas" aria-label={me.unread_messages > 0 ? `Conversas, ${me.unread_messages} não lidas` : 'Conversas'}>
+        <Link className="iconbtn" to="/amigos?aba=conversas" aria-label={me.unread_messages > 0 ? `Conversas, ${me.unread_messages} não lidas` : 'Conversas'}>
           <Icon name="chat" />{me.unread_messages > 0 && <i className="dot" />}
         </Link>
         <button className="iconbtn" onClick={() => setMenu(!menu)} aria-label="Menu" aria-expanded={menu}>
-          <Avatar person={me} size={30} />{me.pending_requests > 0 && <i className="dot" />}
+          <Avatar person={me} size={30} />
         </button>
       </header>
       {menu && <div className="scrim" onClick={() => setMenu(false)} />}
@@ -135,7 +137,6 @@ function Shell({ children }: { children: ReactNode }) {
           <span><b>Convidar alguém</b><small>Estantes que se encontram.</small></span><Icon name="next" />
         </button>
         <hr />
-        <Link to="/conexoes"><Icon name="users" />Conexões{me.pending_requests > 0 && <b className="count">{me.pending_requests}</b>}</Link>
         <Link to="/ajustes"><Icon name="gear" />Configurações</Link>
         {me.is_admin && <Link to="/admin"><Icon name="merge" />Revisar duplicatas</Link>}
         <hr />
@@ -153,12 +154,13 @@ function Shell({ children }: { children: ReactNode }) {
       <div className="navbar">
         <nav className="nav" aria-label="Navegação principal">
           {TABS.map((t) => (
-            <NavLink key={t.to} to={t.to} end={t.to === '/'} aria-label={t.label} title={t.label} className={({ isActive }) => (isActive ? 'on' : '')}>
-              <Icon name={t.icon} />
+            <NavLink key={t.to} to={t.to} end={t.to === '/'} className={({ isActive }) => (isActive ? 'on' : '')}>
+              <Icon name={t.icon} /><span>{t.label}</span>
+              {t.to === '/amigos' && me.pending_requests > 0 && <i className="dot" />}
             </NavLink>
           ))}
         </nav>
-        <button className="fab" onClick={() => openLog()} aria-label="Registrar leitura" title="Registrar leitura"><Icon name="plus" /></button>
+        <button className="fab" onClick={() => openLog()} aria-label="Registrar leitura"><Icon name="bookplus" /><span>Registrar<em> leitura</em></span></button>
       </div>
       <LogHost />
       <InviteHost />
@@ -182,6 +184,7 @@ function Routed() {
         <Route path="/buscar" element={<Search />} />
         <Route path="/biblioteca" element={<Library />} />
         <Route path="/leituras" element={<Readings />} />
+        <Route path="/amigos" element={<Friends />} />
         <Route path="/desafio/:id" element={<ChallengePage />} />
         <Route path="/clube/:id" element={<ClubPage />} />
         <Route path="/perfil" element={<ProfilePage />} />

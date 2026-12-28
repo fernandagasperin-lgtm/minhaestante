@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { rpc, type Entry, type Goal, type GoalHistory, type GoalKind, type Overview, type ReadingLog, type Visibility } from '../lib/api';
 import { useMe } from '../lib/auth';
 import { Bar, Cover, ErrorNote, Icon, Loading, Seg, Sheet, WorkPicker, dayMonth, firstName, openLog, shortDate, toast, todayIso } from '../components/ui';
 import { ReadingCalendar, ReadingRow } from '../components/Reading';
-import { ChallengesTab } from './Challenges';
 import { DateField } from '../components/pickers';
-import { ClubsTab } from './Clubs';
 
 export const VISIBILITY_LABEL: Record<Visibility, string> = { private: 'Só eu', friends: 'Amigos', public: 'Todos' };
 const KINDS: { value: GoalKind; label: string; hint: string }[] = [
@@ -322,24 +320,27 @@ function Overview_() {
   );
 }
 
-type Tab = 'geral' | 'metas' | 'desafios' | 'clubes';
+type Tab = 'geral' | 'metas';
+/** Diário: o que é só meu — leituras em andamento, registros, calendário e metas. */
 export default function Readings() {
   const [params, setParams] = useSearchParams();
   const raw = params.get('aba');
-  const tab: Tab = raw === 'metas' || raw === 'desafios' || raw === 'clubes' ? raw : 'geral';
+  if (raw === 'desafios' || raw === 'clubes') return <Navigate to={`/amigos?aba=${raw}`} replace />;
+  const tab: Tab = raw === 'metas' ? raw : 'geral';
   return (
     <>
       <div className="head">
-        <h1 className="h1">Leituras</h1>
+        <h1 className="h1">Diário</h1>
+        <div className="head-action">
+          <button className="btn primary" onClick={() => openLog()}><Icon name="bookplus" />Registrar leitura</button>
+        </div>
       </div>
       <div className="shelfbar">
-        <Seg className="scrollx" label="Seções" value={tab} onChange={(v) => setParams(v === 'geral' ? {} : { aba: v }, { replace: true })}
-          options={[{ value: 'geral', label: 'Calendário' }, { value: 'metas', label: 'Metas' }, { value: 'desafios', label: 'Desafios' }, { value: 'clubes', label: 'Clubes' }]} />
+        <Seg label="Seções" value={tab} onChange={(v) => setParams(v === 'geral' ? {} : { aba: v }, { replace: true })}
+          options={[{ value: 'geral', label: 'Leituras' }, { value: 'metas', label: 'Metas' }]} />
       </div>
       {tab === 'geral' && <Overview_ />}
       {tab === 'metas' && <Goals startNew={params.get('nova') === '1'} />}
-      {tab === 'desafios' && <ChallengesTab />}
-      {tab === 'clubes' && <ClubsTab />}
     </>
   );
 }

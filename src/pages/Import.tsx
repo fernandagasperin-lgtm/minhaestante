@@ -324,12 +324,12 @@ function ListImport({ onStart }: { onStart: Start }) {
 }
 
 const METHODS: { key: 'scan' | 'list' | 'csv' | 'photo'; icon: IconName; title: string; hint: string }[] = [
-  { key: 'scan', icon: 'barcode', title: 'Código de barras', hint: 'Aponte a câmera para o ISBN, um livro após o outro.' },
-  { key: 'list', icon: 'list', title: 'Lista de livros', hint: 'Cole títulos ou ISBNs, um por linha.' },
-  { key: 'csv', icon: 'file', title: 'Arquivo CSV', hint: 'Goodreads ou qualquer planilha.' },
-  { key: 'photo', icon: 'camera', title: 'Foto da estante', hint: 'Experimental: lê as lombadas e você confirma.' },
+  { key: 'scan', icon: 'barcode', title: 'Escanear meus livros', hint: 'Use a câmera para ler o código de barras de cada livro.' },
+  { key: 'list', icon: 'list', title: 'Colar uma lista', hint: 'Copie os títulos dos seus livros de qualquer lugar.' },
+  { key: 'csv', icon: 'file', title: 'Importar uma planilha', hint: 'Use um arquivo de outra plataforma, como o Goodreads, ou da sua lista pessoal.' },
+  { key: 'photo', icon: 'camera', title: 'Fotografar minha estante', hint: 'Reconhecimento experimental dos livros nas prateleiras.' },
 ];
-const TITLES = { menu: 'Importar livros', csv: 'Arquivo CSV', list: 'Lista de livros' };
+const TITLES = { menu: 'Como você prefere adicionar seus livros?', csv: 'Importar uma planilha', list: 'Colar uma lista' };
 
 export default function ImportPage() {
   const navigate = useNavigate();

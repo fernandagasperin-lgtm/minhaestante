@@ -1,14 +1,14 @@
-import { useEffect, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  bookForApi, rpc, STATUS_VERB, type BookInput, type CatalogHit, type Entry, type Friend, type Patch, type WorkPage,
+  bookForApi, rpc, STATUS_VERB, type BookInput, type CatalogHit, type Entry, type Friend, type Patch, type Status, type WorkPage,
 } from '../lib/api';
 import { cleanIsbn, displayCover, displayTitle } from '../lib/books';
 import { ShelfToggles } from './Library';
-import { DateField } from '../components/pickers';
+import { DateField, Popover } from '../components/pickers';
 import {
-  Avatar, Avatars, Bar, BookActions, Cover, ErrorNote, firstName, formatFinished, Header, Icon, Loading, Mark, namesOf, openLog, percentOf, progressLabel, savedMessage, Sheet, shortDate, toast, todayIso,
+  Avatar, Avatars, Bar, Cover, ErrorNote, FinishedDate, firstName, formatFinished, Header, Icon, Loading, Mark, namesOf, openLog, percentOf, progressLabel, savedMessage, Sheet, statusIcon, toast, todayIso,
 } from '../components/ui';
 
 const LANG: Record<string, string> = { por: 'português', pt: 'português', eng: 'inglês', en: 'inglês', spa: 'espanhol', es: 'espanhol', ita: 'italiano', it: 'italiano', fre: 'francês', fr: 'francês', ger: 'alemão', de: 'alemão' };
@@ -59,18 +59,26 @@ function Friends({ friends, workId, title }: { friends: Friend[]; workId: string
     onSuccess: (id) => navigate(`/conversas/${id}`),
   });
   if (friends.length === 0) {
-    return <section className="panel ghost"><p className="muted">Nenhuma das pessoas que você segue registrou este livro ainda.</p></section>;
+    return (
+      <section className="booksec">
+        <h2 className="label">Entre amigos</h2>
+        <p className="muted">Ninguém que você segue registrou este livro ainda. Quando alguém ler, você pode perguntar o que achou.</p>
+        <Link to="/buscar?aba=pessoas" className="more">Encontrar amigos<Icon name="next" /></Link>
+      </section>
+    );
   }
   const order = { read: 0, reading: 1, want: 2 };
   const sorted = [...friends].sort((a, b) => (a.status ? order[a.status] : 3) - (b.status ? order[b.status] : 3));
   const read = sorted.filter((f) => f.status === 'read');
   return (
-    <section className="panel">
+    <section className="booksec">
+      <h2 className="label">Entre amigos</h2>
       <div className="ph">
         {read.length > 0 ? (
           <><Avatars people={read} size={34} max={4} /><h2 className="h2">{namesOf(read)} já {read.length > 1 ? 'leram' : 'leu'}</h2></>
         ) : <h2 className="h2">Nenhum amigo terminou ainda</h2>}
       </div>
+      {sorted.some((f) => f.can_ask) && <p className="muted small askhint">Quer saber o que acharam? Pergunte — a conversa fica só entre vocês.</p>}
       {sorted.map((f) => <FriendRow key={f.id} friend={f} onAsk={() => setAsking(f)} />)}
       <Sheet open={!!asking} onClose={() => setAsking(null)} label="Perguntar a um amigo">
         {asking && (
@@ -93,7 +101,7 @@ function Friends({ friends, workId, title }: { friends: Friend[]; workId: string
 }
 
 /** Detalhes opcionais: edição que li, correção de dados, aviso de duplicata. */
-function Details({ data }: { data: WorkPage }) {
+function Details({ data, children, box }: { data: WorkPage; children?: ReactNode; box: React.RefObject<HTMLDetailsElement | null> }) {
   const qc = useQueryClient();
   const done = () => qc.invalidateQueries();
   const [isbn, setIsbn] = useState('');
@@ -122,11 +130,12 @@ function Details({ data }: { data: WorkPage }) {
   const mine = data.mine?.edition;
 
   return (
-    <details className="details">
-      <summary>Edição e correções</summary>
+    <details className="details" ref={box}>
+      <summary>Organizar e configurar livro</summary>
+      {children}
       {data.mine && (
-        <section>
-          <h4>Qual edição você leu? <small className="muted">opcional</small></h4>
+        <section id="edicao">
+          <h4>Minha edição <small className="muted">opcional</small></h4>
           {data.editions.length > 0 && (
             <div className="options">
               {data.editions.map((e) => (
@@ -173,49 +182,117 @@ function Details({ data }: { data: WorkPage }) {
   );
 }
 
-/** Progresso, datas, favorito e estantes: o que é só meu neste livro. */
-function MyReading({ entry }: { entry: Entry }) {
+const STATE_LABEL: Record<Status, string> = { want: 'Quero ler', reading: 'Lendo', read: 'Lido' };
+
+/** Livro ainda fora da estante: uma pergunta só, com as três respostas possíveis. */
+function AddToShelf({ busy, save }: { busy: boolean; save: (p: Patch) => void }) {
+  return (
+    <div className="addbook">
+      <span className="label">Adicionar à minha estante</span>
+      <div className="chips">
+        <button className="btn primary" disabled={busy} onClick={() => save({ status: 'want' })}><Icon name={statusIcon('want')} />Quero ler</button>
+        <button className="btn" disabled={busy} onClick={() => save({ status: 'reading' })}><Icon name={statusIcon('reading')} />Estou lendo</button>
+        <button className="btn" disabled={busy} onClick={() => save({ status: 'read' })}><Icon name={statusIcon('read')} />Já li</button>
+      </div>
+      <button className="more" disabled={busy} onClick={() => save({ owned: true })}>Só tenho o livro, sem marcar leitura</button>
+    </div>
+  );
+}
+
+/** A situação atual em destaque; mudar é um toque, e a ação seguinte depende de onde o livro está. */
+function StateBar({ entry, busy, save }: { entry: Entry; busy: boolean; save: (p: Patch) => void }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const pick = (p: Patch) => { setOpen(false); save(p); };
+  return (
+    <div className="statebar">
+      <button ref={setAnchor} className={`statepill ${entry.status ?? 'own'}`} disabled={busy} aria-haspopup="menu" aria-expanded={open}
+        aria-label={`Situação de leitura: ${entry.status ? STATE_LABEL[entry.status] : 'sem situação'}. Alterar`} onClick={() => setOpen(!open)}>
+        <Icon name={entry.status ? statusIcon(entry.status) : 'box'} />{entry.status ? STATE_LABEL[entry.status] : 'Na minha estante'}<Icon name="down" className="chev" />
+      </button>
+      {entry.status === 'want' && <button className="btn primary" disabled={busy} onClick={() => save({ status: 'reading' })}>Começar a ler</button>}
+      {entry.status === 'reading' && <button className="btn primary" onClick={() => openLog(entry.work.id)}><Icon name="bookplus" />Registrar leitura</button>}
+      {entry.status === null && <button className="btn primary" disabled={busy} onClick={() => save({ status: 'reading' })}>Começar a ler</button>}
+      <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} label="Alterar situação de leitura" width={250} className="listpop">
+        <div className="poplist" role="menu" aria-label="Situação de leitura">
+          {(['want', 'reading', 'read'] as Status[]).map((s) => (
+            <button key={s} type="button" role="menuitemradio" aria-checked={entry.status === s} aria-selected={entry.status === s} onClick={() => pick({ status: s })}>
+              <span>{STATE_LABEL[s]}</span>{entry.status === s && <Icon name="check" />}
+            </button>
+          ))}
+          {entry.status && <button type="button" role="menuitem" onClick={() => pick({ status: null })}><span className="muted">{entry.owned ? 'Tirar a situação' : 'Tirar da minha estante'}</span></button>}
+        </div>
+      </Popover>
+    </div>
+  );
+}
+
+/** O que é só meu neste livro: progresso e datas. Só aparece o que faz sentido para a situação. */
+function MyReading({ entry, busy, save, onEdition }: { entry: Entry; busy: boolean; save: (p: Patch) => void; onEdition: () => void }) {
   const qc = useQueryClient();
   const [total, setTotal] = useState(entry.pages_total ? String(entry.pages_total) : '');
   useEffect(() => { setTotal(entry.pages_total ? String(entry.pages_total) : ''); }, [entry.pages_total]);
   const extra = useMutation({
     mutationFn: (patch: Record<string, unknown>) => rpc<Entry>('set_entry_extra', { p_work: entry.work.id, p_patch: patch }),
-    onSuccess: (_, patch) => { if ('favorite' in patch) toast(patch.favorite ? 'Nos seus favoritos' : 'Tirado dos favoritos'); qc.invalidateQueries(); },
+    onSuccess: () => qc.invalidateQueries(),
   });
   const reading = entry.status === 'reading';
-  const pct = percentOf(entry);
+  const read = entry.status === 'read';
+  const ed = entry.edition;
+  const edText = ed ? [ed.publisher, ed.year].filter(Boolean).join(' · ') || ed.title || 'Escolhida' : null;
   return (
-    <div className="myread">
+    <section className="booksec myread">
+      <h2 className="label">Minha leitura</h2>
       {reading && (
-        <div className="card nowreading">
-          <div className="cardhead"><span className="label">Sua leitura</span><span className="small num">{progressLabel(entry)}</span></div>
-          <Bar value={pct ?? 0} total={100} label={progressLabel(entry)} />
-          <button className="btn primary block" onClick={() => openLog(entry.work.id)}><Icon name="book" />Registrar leitura</button>
+        <div className="progressline">
+          <Bar value={percentOf(entry) ?? 0} total={100} label={progressLabel(entry)} />
+          <span className="small num">{progressLabel(entry)}</span>
         </div>
       )}
-      {(reading || entry.status === 'read') && (
-        <div className="dates">
-          <div className="field">Comecei em
+      <div className="myfacts">
+        {(reading || read) && (
+          <div><span>Comecei em</span>
             <DateField label="Comecei em" value={entry.started_on ?? ''} max={todayIso()} disabled={extra.isPending}
               onChange={(v) => extra.mutate({ started_on: v })} />
           </div>
-          {entry.unit === 'page' && (
-            <label>Páginas da minha edição
-              <input type="number" inputMode="numeric" min={1} max={20000} value={total} placeholder="—" disabled={extra.isPending}
-                onChange={(e) => setTotal(e.target.value)}
-                onBlur={() => { if (total !== String(entry.pages_total ?? '')) extra.mutate({ pages_total: total }); }} />
-            </label>
-          )}
-        </div>
-      )}
-      {entry.started_on && entry.status === 'want' && <p className="muted small">Começou em {shortDate(entry.started_on)}</p>}
-      <div className="chips" style={{ marginTop: 14 }}>
-        <button className={`chip ${entry.favorite ? 'on' : ''}`} aria-pressed={entry.favorite} disabled={extra.isPending}
-          onClick={() => extra.mutate({ favorite: !entry.favorite })}><Icon name="star" />{entry.favorite ? 'Favorito' : 'Marcar como favorito'}</button>
+        )}
+        {read && <div><span>Concluí em</span><FinishedDate value={entry.finished_on} busy={busy} save={(v) => save({ finished_on: v })} /></div>}
+        {reading && entry.unit === 'page' && (
+          <div><label htmlFor="pgs">Páginas da minha edição</label>
+            <input id="pgs" type="number" inputMode="numeric" min={1} max={20000} value={total} placeholder="—" disabled={extra.isPending}
+              onChange={(e) => setTotal(e.target.value)}
+              onBlur={() => { if (total !== String(entry.pages_total ?? '')) extra.mutate({ pages_total: total }); }} />
+          </div>
+        )}
+        <div><span>Minha edição</span><button className="factbtn" onClick={onEdition}>{edText ?? 'Escolher'}<Icon name="next" /></button></div>
       </div>
+      <ErrorNote error={extra.error} />
+    </section>
+  );
+}
+
+/** Posse, favorito, privacidade e estantes: organização, fora do caminho principal. */
+function Organize({ entry, busy, save }: { entry: Entry; busy: boolean; save: (p: Patch) => void }) {
+  const qc = useQueryClient();
+  const extra = useMutation({
+    mutationFn: (patch: Record<string, unknown>) => rpc<Entry>('set_entry_extra', { p_work: entry.work.id, p_patch: patch }),
+    onSuccess: (_, patch) => { toast(patch.favorite ? 'Nos seus favoritos' : 'Tirado dos favoritos'); qc.invalidateQueries(); },
+  });
+  const toggle = (on: boolean, label: string, change: (v: boolean) => void) => (
+    <label className={`toggle ${on ? 'on' : ''}`}>
+      <input type="checkbox" checked={on} disabled={busy || extra.isPending} onChange={(e) => change(e.target.checked)} />
+      <span className="box"><Icon name="check" /></span>{label}
+    </label>
+  );
+  return (
+    <section className="organize">
+      {toggle(entry.owned, 'Tenho este livro', (v) => save({ owned: v }))}
+      {toggle(entry.favorite, 'É um dos meus favoritos', (v) => extra.mutate({ favorite: v }))}
+      {toggle(entry.private, 'Esconder este livro dos outros', (v) => save({ private: v }))}
+      <h4>Minhas estantes</h4>
       <ShelfToggles workId={entry.work.id} />
       <ErrorNote error={extra.error} />
-    </div>
+    </section>
   );
 }
 
@@ -226,6 +303,11 @@ export default function Work() {
   const qc = useQueryClient();
   const preview = !id ? (location.state as { book?: BookInput; manual?: boolean } | null) : null;
   const [draft, setDraft] = useState<BookInput | null>(preview?.book ?? null);
+  const box = useRef<HTMLDetailsElement>(null);
+  const toEdition = () => {
+    if (box.current) box.current.open = true;
+    window.setTimeout(() => document.getElementById('edicao')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+  };
 
   const page = useQuery({ queryKey: ['work', id], enabled: !!id, queryFn: () => rpc<WorkPage>('get_work', { p_work: id }) });
   const save = useMutation({
@@ -265,7 +347,7 @@ export default function Work() {
               </>
             )}
             {ready ? (
-              <BookActions status={null} owned={false} finishedOn={null} isPrivate={false} busy={save.isPending} save={(p) => save.mutate(p)} />
+              <AddToShelf busy={save.isPending} save={(p) => save.mutate(p)} />
             ) : <p className="muted" style={{ marginTop: 18 }}>Escreva o título para continuar.</p>}
             <ErrorNote error={save.error} />
             {draft.source && draft.source !== 'manual' && (
@@ -293,12 +375,15 @@ export default function Work() {
           <span className="label">{work.authors}{work.year ? ` · ${work.year}` : ''}</span>
           <h1 className={`h1 ${shown.title.length > 60 ? 'long' : shown.title.length > 32 ? 'mid' : ''}`}>{shown.title}</h1>
           {work.original_title !== shown.title && <p className="muted small orig">Título original: {work.original_title}</p>}
-          <BookActions status={mine?.status ?? null} owned={mine?.owned ?? false} finishedOn={mine?.finished_on ?? null}
-            isPrivate={mine?.private ?? false} busy={save.isPending} save={(p) => save.mutate(p)} />
+          {mine && (mine.status || mine.owned)
+            ? <StateBar entry={mine} busy={save.isPending} save={(p) => save.mutate(p)} />
+            : <AddToShelf busy={save.isPending} save={(p) => save.mutate(p)} />}
           <ErrorNote error={save.error} />
-          {mine && (mine.status || mine.owned) && <MyReading entry={mine} />}
+          {mine && (mine.status || mine.owned) && <MyReading entry={mine} busy={save.isPending} save={(p) => save.mutate(p)} onEdition={toEdition} />}
           <Friends friends={friends} workId={work.id} title={shown.title} />
-          <Details data={page.data} />
+          <Details data={page.data} box={box}>
+            {mine && (mine.status || mine.owned) && <Organize entry={mine} busy={save.isPending} save={(p) => save.mutate(p)} />}
+          </Details>
         </div>
       </div>
     </>

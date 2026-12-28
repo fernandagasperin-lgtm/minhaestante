@@ -1320,3 +1320,109 @@ details.columns[open] { padding-bottom: 8px; }
 .isbnform input { flex: 0 0 150px; width: 150px; }
 @media (max-width: 640px) { .isbnform input { flex: 1 1 0; } }
 .invitelink .url { user-select: all; }
+
+/* ---------- navegação com nomes: Início, Buscar, Estante, Diário, Amigos ---------- */
+.nav { gap: 2px; padding: 0 6px; }
+.nav a { position: relative; width: auto; height: 40px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; }
+.nav a .ico { width: 18px; height: 18px; }
+.nav a .dot { position: absolute; top: 7px; left: 26px; width: 7px; height: 7px; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 2px var(--dock); }
+@media (hover: hover) { .nav a:hover .ico { transform: none; } }
+.fab { width: auto; height: 52px; padding: 0 20px 0 16px; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.fab .ico { width: 19px; height: 19px; stroke-width: 2; }
+.fab em { font-style: normal; }
+@media (max-width: 860px) {
+  .navbar { gap: 8px; left: 8px; right: 8px; transform: none; justify-content: center; }
+  .nav { height: 58px; padding: 0 4px; gap: 0; flex: 1; max-width: 330px; justify-content: space-between; }
+  .nav a { flex: 1; height: 50px; padding: 0; flex-direction: column; justify-content: center; gap: 3px; font-size: 10.5px; letter-spacing: .01em; border-radius: 16px; }
+  .nav a .ico { width: 20px; height: 20px; }
+  .nav a .dot { left: calc(50% + 6px); top: 6px; }
+  .fab { height: 58px; width: 66px; padding: 0; flex-direction: column; justify-content: center; gap: 3px; font-size: 10.5px; border-radius: 20px; flex: none; }
+  .fab .ico { width: 20px; height: 20px; }
+  .fab em { display: none; }
+  .page { padding-bottom: 112px; }
+}
+.head .head-action { flex-wrap: wrap; }
+
+/* ---------- estante: situação, filtros e estantes próprias ---------- */
+.shelfbar { margin-bottom: 14px; }
+.shelffilters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 28px; }
+.shelffilters .label { margin-right: 4px; }
+.shelffilters .chip { min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; cursor: pointer; }
+.shelffilters .more { margin-left: 6px; }
+.shelfvoid { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 28px 0 12px; max-width: 54ch; }
+.shelfopen { display: flex; align-items: baseline; gap: 6px 18px; flex-wrap: wrap; margin: 0 0 22px; }
+.shelfopen .h2 { flex: 1; min-width: 200px; font-size: 26px; order: 2; flex-basis: 100%; }
+.shelfopen .h2 small { margin-left: 12px; font: 400 13px var(--sans); color: var(--muted); }
+.shelfopen .more { display: inline-flex; align-items: center; gap: 4px; }
+.shelfopen .more:last-child { margin-left: auto; }
+.myshelves { margin-top: 56px; padding-top: 6px; border-top: 1px solid var(--line); }
+.myshelves .sec { justify-content: space-between; margin: 22px 0 16px; }
+.myshelves > p { max-width: 58ch; font-size: 14.5px; }
+.shelfcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 4px; }
+.shelfcard { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 16px; text-align: left; box-shadow: inset 0 0 0 1px var(--line); transition: background .2s; }
+@media (hover: hover) { .shelfcard:hover { background: var(--hover); } }
+.shelfcard .minis { display: flex; flex: none; width: 70px; height: 56px; align-items: flex-end; }
+.shelfcard .minis .cover { width: 36px; flex: none; margin-right: -18px; box-shadow: 0 0 0 2px var(--bg); }
+.shelfcard .minis i { width: 36px; height: 52px; border-radius: 4px; border: 1.5px dashed var(--dash); }
+.shelfcard .t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.shelfcard .t b { font: 500 16px/1.25 var(--serif); display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; }
+.shelfcard .t b .ico { width: 13px; height: 13px; color: var(--muted); }
+.shelfcard .t small { color: var(--muted); font-size: 12.5px; }
+.shelfcard > .ico { width: 16px; height: 16px; color: var(--faint); }
+
+/* ---------- ficha do livro: situação em destaque, depois minha leitura, amigos e organização ---------- */
+.addbook { margin-top: 26px; display: grid; gap: 12px; justify-items: start; }
+.addbook .btn .ico { width: 16px; height: 16px; }
+.statebar { margin-top: 24px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.statepill { min-height: 46px; padding: 0 14px 0 16px; border-radius: 999px; display: inline-flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 600; background: var(--accent-soft); color: var(--accent); }
+.statepill.own { background: var(--sunk); color: var(--ink); }
+.statepill .ico { width: 17px; height: 17px; }
+.statepill .chev { width: 15px; height: 15px; opacity: .7; margin-left: 2px; }
+.listpop [role="menu"] button { justify-content: space-between; }
+.booksec { margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--line); max-width: 640px; }
+.booksec > h2.label { display: block; margin-bottom: 12px; }
+.booksec .ph { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.booksec .ph .avs { --s: 34px; } .booksec .ph .av { --s: 34px; }
+.booksec .row .av { --s: 40px; }
+.booksec .askhint { margin: 0 0 6px; }
+.booksec > .more { display: inline-flex; align-items: center; gap: 4px; margin-top: 10px; }
+.myread { margin-top: 34px; max-width: 640px; }
+.progressline { display: grid; gap: 6px; margin-bottom: 14px; }
+.myfacts { display: grid; }
+.myfacts > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+.myfacts > div:last-child { border-bottom: 0; }
+.myfacts > div > span:first-child, .myfacts > div > label { color: var(--muted); flex: none; }
+.myfacts input[type="number"] { width: 96px !important; min-height: 38px !important; text-align: right; font-size: 14.5px !important; }
+.myfacts .selectbtn, .myfacts .datebtn { margin-top: 0; }
+.myfacts .finished { margin: 0; justify-content: flex-end; flex-wrap: wrap; }
+.factbtn { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; font-size: 14.5px; font-weight: 500; text-align: right; }
+.factbtn .ico { width: 15px; height: 15px; color: var(--faint); }
+.details { margin-top: 30px; border-top: 1px solid var(--line); }
+.organize { padding: 6px 2px 18px; display: grid; gap: 12px; justify-items: start; }
+.organize h4 { margin-top: 8px; }
+.organize .shelfchips { margin: 0; }
+
+/* ---------- chegada, busca, configurações e campos ---------- */
+.arrive { padding: 34px 0 10px; display: grid; gap: 14px; justify-items: start; max-width: 560px; }
+.arrive h2 { font: 500 clamp(28px, 4vw, 40px)/1.08 var(--serif); letter-spacing: -.02em; }
+.arrive > p.muted:first-of-type { font-size: 16.5px; }
+.arrive .btn.primary { min-height: 52px; padding: 0 24px; font-size: 15.5px; margin-top: 6px; }
+.head.friends { align-items: baseline; }
+.head.friends .more { display: inline-flex; align-items: center; gap: 4px; }
+.searchtop { display: grid; gap: 14px; margin-bottom: 26px; max-width: 720px; }
+.searchtop .searchbar { margin: 0; }
+.searchtop .seg { justify-self: start; }
+.searchhint { display: grid; gap: 16px; justify-items: start; max-width: 60ch; }
+.grid .meta .tiny { color: var(--faint); }
+.settabs { margin-bottom: 8px; }
+/* campo editável tem cara de papel em branco, não de campo desligado */
+input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea { background: var(--surface); box-shadow: inset 0 0 0 1px var(--dash); }
+input:not([type=checkbox]):not([type=radio]):not([type=file]):hover, select:hover, textarea:hover { box-shadow: inset 0 0 0 1px var(--muted); }
+input:not([type=checkbox]):not([type=radio]):not([type=file]):focus, select:focus, textarea:focus { box-shadow: 0 0 0 2px var(--accent); }
+.fab { white-space: nowrap; }
+.shelfcard .minis { position: relative; width: 64px; }
+.shelfcard .minis .cover { width: 36px !important; height: 52px !important; min-width: 0; margin-right: -22px; }
+.shelfcard .minis { justify-content: flex-start; }
+.shelfcard .minis .cover { margin-left: 0; }
+.myfacts button { white-space: nowrap; }
+.myfacts > div { flex-wrap: wrap; padding: 6px 0; }

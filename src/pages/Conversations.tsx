@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { rpc, type ConversationRow, type Thread } from '../lib/api';
 import { Avatar, Cover, Empty, ErrorNote, Header, Icon, Loading, timeAgo } from '../components/ui';
 
-export function ConversationList() {
+/** Endereço antigo: as conversas agora vivem em Amigos. */
+export function ConversationList() { return <Navigate to="/amigos?aba=conversas" replace />; }
+
+export function ConversationsBody() {
   const list = useQuery({ queryKey: ['conversations'], queryFn: () => rpc<ConversationRow[]>('list_conversations') });
   return (
     <>
-      <div className="head"><h1 className="h1">Conversas</h1></div>
       {list.isLoading && <Loading />}
       <ErrorNote error={list.error} />
       {list.data?.length === 0 && (
-        <Empty title="Nenhuma conversa ainda">
-          <p>Abra um livro que um amigo já leu e toque em “Perguntar”.</p>
-          <Link to="/buscar" className="btn"><Icon name="search" />Buscar um livro</Link>
+        <Empty title="Pergunte o que um amigo achou">
+          <p>Na página de um livro que alguém que você segue já leu, toque em “Perguntar”. A conversa fica só entre vocês.</p>
+          <Link to="/" className="btn"><Icon name="users" />Ver o que os amigos leram</Link>
         </Empty>
       )}
       <div className="list">
