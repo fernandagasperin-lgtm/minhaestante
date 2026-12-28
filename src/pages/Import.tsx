@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { bookForApi, rpc, STATUS_LABEL, type BookInput, type Patch, type Status } from '../lib/api';
+import { bookForApi, rpc, STATUS_LABEL, type BookInput, type Patch, type Status, type WorkCard } from '../lib/api';
 import { cleanIsbn, displayCover, displayTitle, guessBook, lookupIsbns, sleep } from '../lib/books';
 import { FIELD_LABEL, guessMapping, isGoodreads, parseCsv, toRows, type Field, type ImportRow, type Mapping } from '../lib/csv';
 import { Cover, Header } from '../components/ui';
@@ -104,10 +104,20 @@ export function Review({ candidates, defaultMark = 'owned', note }: { candidates
 async function resolve(rows: ImportRow[], searchByTitle: boolean, onProgress: (msg: string) => void): Promise<Candidate[]> {
   const isbns = [...new Set(rows.map((r) => r.isbn).filter((x): x is string => !!x))];
   const byIsbn = isbns.length ? await lookupIsbns(isbns, (n) => onProgress(`Reconhecendo ISBNs: ${n} de ${isbns.length}`)) : new Map<string, BookInput>();
+  // Sem ISBN: antes de ir à internet, vê se o catálogo já tem o mesmo título e autor.
+  const loose = rows.filter((r) => !(r.isbn && byIsbn.get(r.isbn)) && r.title);
+  const local = new Map<ImportRow, WorkCard>();
+  for (let i = 0; i < loose.length; i += 300) {
+    const part = loose.slice(i, i + 300);
+    const hits = await rpc<(WorkCard | null)[]>('match_titles', { p_items: part.map((r) => ({ title: r.title, authors: r.authors })) }).catch(() => []);
+    hits.forEach((h, j) => h && local.set(part[j], h));
+  }
   const out: Candidate[] = [];
   let searched = 0;
   for (const r of rows) {
-    let found = (r.isbn && byIsbn.get(r.isbn)) || null;
+    const known = local.get(r);
+    let found: BookInput | null = (r.isbn && byIsbn.get(r.isbn)) || null;
+    if (!found && known) found = { work_id: known.id, title: known.title, authors: known.authors, cover_url: known.cover_url };
     if (!found && !r.isbn && searchByTitle && r.title && searched < 40) {
       searched++;
       onProgress(`Procurando: ${r.title}`);
@@ -147,7 +157,7 @@ function CsvImport({ onDone, onProgress }: { onDone: (c: Candidate[], note: stri
     );
   }
   const header = table[0];
-  const rows = toRows(table.slice(1), map);
+  const rows = toRows(table.slice(1), map, header);
   return (
     <div className="pad stack">
       <p>{isGoodreads(header) ? 'Arquivo do Goodreads reconhecido.' : 'Confira qual coluna é o quê.'} {table.length - 1} linhas.</p>
@@ -161,7 +171,7 @@ function CsvImport({ onDone, onProgress }: { onDone: (c: Candidate[], note: stri
       ))}
       {map.title < 0 && map.isbn < 0 && <p className="error">Indique ao menos a coluna do título ou do ISBN.</p>}
       <button className="btn primary block" disabled={rows.length === 0}
-        onClick={async () => onDone(await resolve(rows, false, onProgress), 'Livros com ISBN reconhecido ganham capa e se ligam aos dos seus amigos. Os demais entram como estão no arquivo.')}>
+        onClick={async () => onDone(await resolve(rows, true, onProgress), 'Confira os livros reconhecidos. Os que não foram encontrados entram como estão no arquivo, sem capa.')}>
         Continuar com {rows.length} livros
       </button>
     </div>

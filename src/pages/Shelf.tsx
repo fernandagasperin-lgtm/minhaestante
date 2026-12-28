@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { BookInput } from '../lib/api';
 import { guessBook, sleep } from '../lib/books';
 import { Header } from '../components/ui';
 import { Review, type Candidate } from './Import';
@@ -40,6 +41,11 @@ export function usefulLines(text: string): string[] {
     });
 }
 
+const words = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
+const shares = (a: string, b: string) => { const set = new Set(words(a)); return words(b).some((w) => set.has(w)); };
+const titleMatches = (b: BookInput, text: string) => shares(`${b.title} ${b.edition_title ?? ''}`, text);
+const authorMatches = (b: BookInput, text: string) => shares(b.authors, text);
+
 export default function Shelf() {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -66,16 +72,31 @@ export default function Shelf() {
 
       const lines = usefulLines(text).slice(0, MAX_QUERIES);
       setRead(lines);
+      // Numa lombada, título e autor costumam sair em linhas vizinhas. Tenta primeiro as duas
+      // juntas; só aceita um palpite se o TÍTULO encontrado tiver a ver com o texto lido —
+      // uma linha só com o nome do autor não vira sugestão de um livro qualquer dele.
       const out: Candidate[] = [];
       const works = new Set<string>();
-      for (const [i, line] of lines.entries()) {
+      const accept = (found: BookInput | null, typed: string) => {
+        if (!found?.ol_work_key || works.has(found.ol_work_key)) return;
+        works.add(found.ol_work_key);
+        out.push({ typed, found, fallback: null, patch: {}, include: false });
+      };
+      for (let i = 0; i < lines.length; i++) {
         setStatus(`Procurando os livros… ${i + 1} de ${lines.length}`);
-        const found = await guessBook(line).catch(() => null);
-        if (found?.ol_work_key && !works.has(found.ol_work_key)) {
-          works.add(found.ol_work_key);
-          out.push({ typed: line, found, fallback: null, patch: {}, include: false });
+        const line = lines[i], next = lines[i + 1];
+        if (next) {
+          const both = await guessBook(`${line} ${next}`).catch(() => null);
+          await sleep(1000);
+          if (both && titleMatches(both, line) !== titleMatches(both, next) && authorMatches(both, titleMatches(both, line) ? next : line)) {
+            accept(both, `${line} · ${next}`);
+            i++;
+            continue;
+          }
         }
+        const alone = await guessBook(line).catch(() => null);
         await sleep(1000);
+        if (alone && titleMatches(alone, line)) accept(alone, line);
       }
       setCandidates(out);
     } catch {

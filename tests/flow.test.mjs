@@ -226,6 +226,15 @@ await ana2.call('update_profile', { p_patch: { visibility: 'public' } });
 eq('tornar o perfil público aprova as solicitações pendentes', (await davi.call('get_profile', { p_username: ana2.username })).i_follow, 'accepted');
 check('importação não inunda o feed dos amigos', !(await davi.call('feed')).some((f) => f.person.username === ana2.username));
 
+const mt = await ana2.call('match_titles', { p_items: [
+  { title: 'cem anos de solidao', authors: 'Gabriel García Márquez' },   // título de uma edição, sem acento
+  { title: 'Cem anos de solidão', authors: 'Outro Autor' },              // autor diferente: não casa
+  { title: 'O Livro Raro', authors: 'Fulano de Tal' },                   // dois cadastros iguais: ambíguo, não casa
+  { title: 'Cem anos', authors: 'Gabriel García Márquez' },              // título parcial: não casa
+] });
+eq('linha sem ISBN só casa com título E autor exatos, e sem ambiguidade', [mt[0]?.id === W, mt[1], mt[2], mt[3]], [true, null, null, null]);
+eq('obra sem edição registrada aparece no idioma de quem vê', noEd.work.title, 'Cem Anos De Solidão');
+
 group('12. Duplicatas: sugerir e unificar');
 await davi.call('suggest_merge', { p_a: m1.work.id, p_b: m2.work.id });
 check('usuário comum não unifica', /admin_only/.test(await davi.fails('merge_works', { p_from: m2.work.id, p_into: m1.work.id })));

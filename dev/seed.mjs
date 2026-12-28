@@ -55,4 +55,10 @@ await bruno.call('add_book', { p_book: B[3], p_patch: { status: 'read' } });
 await carla.call('add_book', { p_book: B[3], p_patch: { status: 'read' } });
 await bruno.call('follow', { p_user: ana.id });
 
-console.log('Pronto: ana (pública), bruno (só amigos), carla (privada). E-mail: <usuario>@demo.local');
+// Marina é a conta para você entrar e experimentar: segue a Ana e o Bruno (já aprovada).
+const marina = await person('Marina Teste', 'marina');
+await marina.call('follow', { p_user: ana.id });
+await marina.call('follow', { p_user: bruno.id });
+await bruno.call('respond_follow', { p_follower: marina.id, p_accept: true });
+
+console.log('Pronto: ana (pública), bruno (só amigos), carla (privada), marina (para você entrar). E-mail: <usuario>@demo.local');

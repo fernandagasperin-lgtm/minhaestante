@@ -25,7 +25,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     return () => data.subscription.unsubscribe();
   }, []);
-  const me = useQuery({ queryKey: ['me'], queryFn: () => rpc<Me>('me'), enabled: !!session, refetchInterval: 60_000 });
+  // A chave inclui o usuário: trocar de conta nunca reaproveita o perfil de outra.
+  const me = useQuery({
+    queryKey: ['me', session?.user.id], queryFn: () => rpc<Me | null>('me'), enabled: !!session, refetchInterval: 60_000,
+  });
+  // Sessão guardada de uma conta que não existe mais: encerra, em vez de travar na entrada.
+  const orphan = !!session && me.isSuccess && me.data === null;
+  useEffect(() => { if (orphan) supabase.auth.signOut(); }, [orphan]);
   if (session === undefined || (session && me.isLoading)) return <div className="splash">Estante</div>;
-  return <AuthContext.Provider value={{ session, me: me.data, recovering }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session, me: me.data ?? undefined, recovering }}>{children}</AuthContext.Provider>;
 }

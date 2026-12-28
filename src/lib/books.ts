@@ -47,6 +47,8 @@ function uniqueNames(names: string[]) {
   });
 }
 
+const squash = (t: string) => t.normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+
 function fromOl(d: OlDoc): BookInput {
   const ed = d.editions?.docs?.[0];
   const isbn = ed?.isbn?.map((i) => cleanIsbn(i)).find(Boolean) ?? null;
@@ -57,7 +59,9 @@ function fromOl(d: OlDoc): BookInput {
     cover_url: olCover(d.cover_i) ?? olCover(ed?.cover_i),
     ol_work_key: d.key.replace('/works/', ''),
     ol_edition_key: ed?.key.replace('/books/', '') ?? null,
-    edition_title: ed?.title ?? null,
+    // Só guarda o título da edição quando ele é de fato outro (tradução); se for o mesmo
+    // com grafia pior — comum nos dados da Open Library —, vale o título da obra.
+    edition_title: ed?.title && squash(ed.title) !== squash(d.title) ? ed.title : null,
     edition_cover_url: olCover(ed?.cover_i),
     isbn13: isbn,
     language: ed?.language?.[0] ?? null,
@@ -120,10 +124,27 @@ async function brasilApi(isbn: string): Promise<BookInput | null> {
 
 // ---------- API usada pelas telas ----------
 
+const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim();
+
+// A própria Open Library tem o mesmo livro cadastrado várias vezes. Na LISTA de resultados,
+// mostramos só um de cada (mesmo título e algum sobrenome de autor em comum), preferindo o
+// que tem capa. É só apresentação: nada é unificado no banco por causa disso.
+function collapse(books: BookInput[]): BookInput[] {
+  const out: BookInput[] = [];
+  for (const b of books) {
+    const words = new Set(plain(b.authors).split(' ').filter((w) => w.length >= 4));
+    const i = out.findIndex((o) => plain(displayTitle(o)) === plain(displayTitle(b))
+      && plain(o.authors).split(' ').some((w) => words.has(w)));
+    if (i === -1) out.push(b);
+    else if (!displayCover(out[i]) && displayCover(b)) out[i] = b;
+  }
+  return out;
+}
+
 /** Busca externa por texto livre (título e/ou autor). */
 export async function searchExternal(q: string): Promise<BookInput[]> {
-  const docs = await olSearch(q, 12);
-  const books = docs.map(fromOl);
+  const docs = await olSearch(q, 20);
+  const books = collapse(docs.map(fromOl)).slice(0, 8);
   if (books.length < 3 && hasGoogle) books.push(...(await googleSearch(q, 8)));
   return books;
 }

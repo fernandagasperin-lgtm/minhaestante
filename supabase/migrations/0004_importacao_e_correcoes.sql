@@ -25,6 +25,35 @@ begin
   return jsonb_build_object('imported', ok, 'failed', failed);
 end $$;
 
+-- Para linhas de importação SEM ISBN: procura no catálogo uma obra com exatamente o mesmo
+-- título (da obra ou de uma edição) E o mesmo autor. Só devolve quando há uma única candidata.
+-- O resultado é uma sugestão que a pessoa confirma na tela de revisão — não é unificação.
+-- p_items: [{title, authors}] → lista paralela de null | cartão da obra
+create or replace function public.match_titles(p_items jsonb) returns jsonb
+language plpgsql stable security definer set search_path = public, app as $fn$
+declare v uuid := app.uid(); it jsonb; r jsonb := '[]'::jsonb; t text; a text; hits uuid[];
+begin
+  for it in select * from jsonb_array_elements(coalesce(p_items, '[]'::jsonb)) limit 300 loop
+    t := app.norm(it ->> 'title');
+    -- sobrenome: a última palavra do primeiro autor
+    a := (regexp_match(app.norm(split_part(coalesce(it ->> 'authors', ''), ',', 1)), '([^ ]+)$'))[1];
+    hits := null;
+    if char_length(t) >= 2 and a is not null then
+      select array_agg(w.id) into hits from works w
+      where w.merged_into is null
+        and (' ' || app.norm(w.authors) || ' ') like '% ' || a || ' %'
+        and (app.norm(w.title) = t or exists (
+          select 1 from editions e where e.work_id = w.id and app.norm(e.title) = t));
+    end if;
+    if coalesce(array_length(hits, 1), 0) = 1 then
+      r := r || jsonb_build_array((select app.work_card(w, null, app.lang(v)) from works w where w.id = hits[1]));
+    else
+      r := r || 'null'::jsonb;
+    end if;
+  end loop;
+  return r;
+end $fn$;
+
 -- =========================================================
 -- DUPLICATAS — qualquer pessoa sugere; a unificação é feita por um administrador
 -- e nunca apaga a biblioteca de ninguém.

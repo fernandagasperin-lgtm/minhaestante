@@ -98,12 +98,14 @@ export type ImportRow = {
   status: Status | null; finished_on: string | null; owned: boolean;
 };
 
-export function toRows(data: string[][], map: Mapping): ImportRow[] {
+export function toRows(data: string[][], map: Mapping, header: string[] = []): ImportRow[] {
   const get = (r: string[], i: number) => (i >= 0 ? (r[i] ?? '').trim() : '');
+  // Outras colunas de ISBN (o Goodreads traz ISBN e ISBN13, e às vezes só uma está preenchida).
+  const isbnCols = [map.isbn, ...header.map((h, i) => (/isbn|ean/i.test(h) ? i : -1))].filter((i) => i >= 0);
   return data
     .map((r) => {
       // O Goodreads escreve ISBN como ="9788535914849" para o Excel não estragar.
-      const isbn = cleanIsbn(get(r, map.isbn).replace(/^="?|"$/g, ''));
+      const isbn = isbnCols.map((i) => cleanIsbn(get(r, i).replace(/^="?|"$/g, ''))).find(Boolean) ?? null;
       const status = parseStatus(get(r, map.status));
       return {
         title: get(r, map.title), authors: get(r, map.authors), isbn, status,
