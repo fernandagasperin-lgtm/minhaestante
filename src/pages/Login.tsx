@@ -9,7 +9,7 @@ const AUTH_ERRORS: [RegExp, string][] = [
   [/at least 6/i, 'A senha precisa ter pelo menos 6 caracteres.'],
   [/invalid format|validate email/i, 'Confira o e-mail digitado.'],
   [/email not confirmed/i, 'Confirme seu e-mail pelo link que enviamos antes de entrar.'],
-  [/database error saving new user/i, 'Código de convite inválido. Peça o código a quem convidou você.'],
+  [/database error saving new user|invite_required/i, 'Código de convite inválido. Peça o código a quem convidou você.'],
   [/rate limit/i, 'Muitas tentativas. Espere um pouco e tente de novo.'],
 ];
 const friendly = (msg: string) => AUTH_ERRORS.find(([re]) => re.test(msg))?.[1] ?? 'Não foi possível concluir. Tente de novo.';
