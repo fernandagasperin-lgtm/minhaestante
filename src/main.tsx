@@ -4,8 +4,9 @@ import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, use
 import { QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AuthProvider, queryClient, useAuth, useMe } from './lib/auth';
 import { rpc, supabase, type Challenge } from './lib/api';
-import { Avatar, ErrorNote, Icon, Lettering, Sheet, Toaster, firstName, openLog, toast, type IconName, InviteButton } from './components/ui';
+import { Avatar, ErrorNote, Icon, Lettering, Sheet, Toaster, firstName, openLog, toast, type IconName, openInvite, SLOGAN } from './components/ui';
 import { LogHost } from './components/Reading';
+import { InviteHost } from './components/Invite';
 import './styles.css';
 import Login, { InviteGate } from './pages/Login';
 import Home from './pages/Home';
@@ -113,7 +114,7 @@ function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="shell">
       <header className="top">
-        <Link className="brand" to="/" aria-label="coalé — Início"><Lettering /></Link>
+        <Link className="brand" to="/" aria-label="coalé — Início"><Lettering /><span className="slogan">{SLOGAN}</span></Link>
         <Link className="iconbtn" to="/conversas" aria-label={me.unread_messages > 0 ? `Conversas, ${me.unread_messages} não lidas` : 'Conversas'}>
           <Icon name="chat" />{me.unread_messages > 0 && <i className="dot" />}
         </Link>
@@ -130,8 +131,11 @@ function Shell({ children }: { children: ReactNode }) {
           </Link>
         </div>
         <hr />
+        <button type="button" className="invitecta" onClick={() => { setMenu(false); openInvite(); }}>
+          <span><b>Convidar alguém</b><small>Estantes que se encontram.</small></span><Icon name="next" />
+        </button>
+        <hr />
         <Link to="/conexoes"><Icon name="users" />Conexões{me.pending_requests > 0 && <b className="count">{me.pending_requests}</b>}</Link>
-        <InviteButton className="" />
         <Link to="/ajustes"><Icon name="gear" />Configurações</Link>
         {me.is_admin && <Link to="/admin"><Icon name="merge" />Revisar duplicatas</Link>}
         <hr />
@@ -157,6 +161,7 @@ function Shell({ children }: { children: ReactNode }) {
         <button className="fab" onClick={() => openLog()} aria-label="Registrar leitura" title="Registrar leitura"><Icon name="plus" /></button>
       </div>
       <LogHost />
+      <InviteHost />
       <JoinGate />
       <Toaster />
     </div>

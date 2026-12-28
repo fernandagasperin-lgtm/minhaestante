@@ -60,7 +60,7 @@ export function InviteGate() {
   }, []);
   return (
     <div className="login">
-      <div className="login-brand"><i className="ribbon" aria-hidden="true" /><div><Lettering /><p className="slogan">a sua estante.</p></div></div>
+      <div className="login-brand"><i className="ribbon" aria-hidden="true" /><div><Lettering /><p className="slogan">Estantes que se encontram.</p></div></div>
       <form className="form" onSubmit={(e) => { e.preventDefault(); redeem(code); }}>
         <h2>Falta o código de convite</h2>
         <p className="muted small">A coalé está em testes fechados. Para concluir o cadastro, informe o código que você recebeu.</p>
@@ -79,6 +79,8 @@ export default function Login({ recovering }: { recovering: boolean }) {
   const [invite, setInvite] = useState(() => new URLSearchParams(window.location.search).get('convite') ?? '');
   // Quem chega por um link de convite veio criar a conta.
   const [mode, setMode] = useState<'in' | 'up' | 'forgot'>(() => (invite ? 'up' : 'in'));
+  // Chegou por um link de convite: recebemos a pessoa em vez de pedir um código.
+  const [welcomed, setWelcomed] = useState(() => !!invite);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -125,8 +127,15 @@ export default function Login({ recovering }: { recovering: boolean }) {
 
   return (
     <div className="login">
-      <div className="login-brand"><i className="ribbon" aria-hidden="true" /><div><Lettering /><p className="slogan">a sua estante.</p></div></div>
+      <div className="login-brand"><i className="ribbon" aria-hidden="true" /><div><Lettering /><p className="slogan">Estantes que se encontram.</p></div></div>
       <form onSubmit={submit} className="form">
+        {welcomed && mode === 'up' && !recovering && (
+          <div className="welcome">
+            <small>Você recebeu um convite</small>
+            <h2>Alguém quer encontrar você por aqui.</h2>
+            <p>Crie sua conta para montar a sua estante e ver o que seus amigos estão lendo.</p>
+          </div>
+        )}
         {recovering ? (
           <h2>Crie uma nova senha</h2>
         ) : mode === 'forgot' ? (
@@ -140,11 +149,14 @@ export default function Login({ recovering }: { recovering: boolean }) {
             <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} autoComplete="name" />
           </label>
         )}
-        {mode === 'up' && !recovering && (
+        {mode === 'up' && !recovering && (welcomed ? (
+          <p className="invited"><Icon name="check" />Convite aplicado<button type="button" className="link" onClick={() => setWelcomed(false)}>usar outro código</button></p>
+        ) : (
           <label>Código de convite
             <input value={invite} onChange={(e) => setInvite(e.target.value)} autoComplete="off" autoCapitalize="none" placeholder="recebido de quem convidou você" />
+            <small className="muted">Por enquanto, só se chega à coalé por convite.</small>
           </label>
-        )}
+        ))}
         {!recovering && (
           <label>E-mail
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />

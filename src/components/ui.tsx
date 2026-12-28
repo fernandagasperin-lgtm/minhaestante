@@ -42,6 +42,11 @@ export const ICONS = {
   trash: 'M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
   next: 'M9 18l6-6-6-6',
   down: 'M6 9l6 6 6-6',
+  copy: 'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
+  camera: 'M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z M12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+  file: 'M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z M14 3v4h4 M9 13h6 M9 17h6',
+  list: 'M8 6h12 M8 12h12 M8 18h12 M4 6h.01 M4 12h.01 M4 18h.01',
+  image: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M3 16l5-5 4 4 3-3 6 6 M8.5 9.5h.01',
   smile: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5v.5M15 9.5v.5',
   bookplus: 'M12 7v14 M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z',
 } as const;
@@ -205,11 +210,11 @@ export function Toaster() {
 }
 
 /** Cabeçalho de página interna: voltar, título e ação. */
-export function Header({ title, back, action }: { title?: string; back?: boolean; action?: ReactNode }) {
+export function Header({ title, back, action, onBack }: { title?: string; back?: boolean; action?: ReactNode; onBack?: () => void }) {
   const navigate = useNavigate();
   return (
     <header className="head sub">
-      {back && <button className="iconbtn" onClick={() => navigate(-1)} aria-label="Voltar"><Icon name="back" /></button>}
+      {back && <button className="iconbtn" onClick={() => (onBack ? onBack() : navigate(-1))} aria-label="Voltar"><Icon name="back" /></button>}
       {title ? <h1 className="h2">{title}</h1> : <span className="grow" />}
       <div className="head-action">{action}</div>
     </header>
@@ -239,29 +244,11 @@ export const Loading = () => <div className="loading" role="status" aria-label="
 export const ErrorNote = ({ error }: { error: unknown }) =>
   error ? <p className="error" role="alert">{error instanceof Error ? error.message : 'Algo deu errado.'}</p> : null;
 
-/** Gera o link de convite e entrega: folha de compartilhar no celular, cópia no computador. */
+export const SLOGAN = 'Estantes que se encontram.';
+/** Abre a janela de convite (InviteHost, em Invite.tsx). */
+export const openInvite = () => window.dispatchEvent(new CustomEvent('coale:invite'));
 export function InviteButton({ className = 'btn', label = 'Convidar alguém' }: { className?: string; label?: string }) {
-  const [busy, setBusy] = useState(false);
-  async function share() {
-    setBusy(true);
-    try {
-      const code = await rpc<string | null>('invite_code');
-      const url = window.location.origin + import.meta.env.BASE_URL + (code ? `?convite=${encodeURIComponent(code)}` : '');
-      const text = 'coalé, a sua estante. Guardo minhas leituras lá e vejo o que os amigos estão lendo. Entra por este link:';
-      if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
-        try { await navigator.share({ title: 'coalé', text, url }); return; } catch (e) {
-          if (e instanceof DOMException && e.name === 'AbortError') return;
-        }
-      }
-      await navigator.clipboard.writeText(url);
-      toast('Link de convite copiado');
-    } catch {
-      toast('Não foi possível gerar o link agora');
-    } finally {
-      setBusy(false);
-    }
-  }
-  return <button type="button" className={className} onClick={share} disabled={busy}><Icon name="share" />{label}</button>;
+  return <button type="button" className={className} onClick={openInvite}><Icon name="share" />{label}</button>;
 }
 
 /** Grade de capas simples. */

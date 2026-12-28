@@ -17,8 +17,8 @@ export default function Connections() {
     <>
       <Header back title="Conexões" action={<Link to="/buscar?aba=pessoas" className="btn small primary">Encontrar</Link>} />
       <div className="invite">
-        <p><b>Chame alguém para a coalé</b><span>Quem abrir o seu link já chega com o convite preenchido.</span></p>
-        <InviteButton className="btn small" label="Compartilhar link" />
+        <p><b>Convide alguém que você gostaria de encontrar por aqui.</b><span>Quem abrir o seu link já chega com o convite aplicado.</span></p>
+        <InviteButton className="btn small" label="Convidar" />
       </div>
       {data.isLoading && <Loading />}
       <ErrorNote error={data.error ?? act.error} />

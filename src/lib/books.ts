@@ -252,12 +252,21 @@ export async function lookupIsbns(isbns: string[], onProgress?: (done: number) =
   return out;
 }
 
-/** Melhor palpite para "título autor" — usado no cadastro em lote e na foto da estante. */
+/** Melhor palpite para "título autor" — usado no cadastro em lote. */
 export async function guessBook(text: string): Promise<BookInput | null> {
   const docs = await olSearch(text, 3);
   const book = docs.map(fromOl).find((b) => relevantBook(text, b));
   return book ?? null;
 }
+
+/** Buscas cruas para a foto da estante: quem chama confere cada resultado contra a lombada. */
+export const fromLibrary = async (q: string) => {
+  const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&lang=pt&limit=8&fields=${OL_FIELDS}`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(9000) });
+  if (!res.ok) throw new Error('A Open Library não respondeu.');
+  return ((await res.json()).docs ?? []).map(fromOl) as BookInput[];
+};
+export const fromGoogleBooks = (q: string) => googleSearch(q, 8);
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

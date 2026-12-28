@@ -146,8 +146,8 @@ export default function Home() {
       {feed.isSuccess && items.length === 0 && (
         <section className="card friendsempty">
           <div>
-            <h3 className="h2">Encontre seus amigos</h3>
-            <p className="muted">Descubra o que eles estão lendo.</p>
+            <h3 className="h2">Estantes que se encontram.</h3>
+            <p className="muted">Encontre quem já está aqui ou convide alguém que você gostaria de encontrar.</p>
           </div>
           <div className="chips">
             <Link to="/buscar?aba=pessoas" className="btn primary"><Icon name="users" />Encontrar amigos</Link>

@@ -295,7 +295,7 @@ async function drawRetro(canvas: HTMLCanvasElement, p: { title: string; who?: st
     ctx.fillText(`e mais ${p.finished.length - books.length}`, 80, 1110);
   }
   ctx.fillStyle = '#161916'; ctx.font = 'italic 500 46px "Newsreader", Georgia, serif';
-  ctx.fillText('a sua estante.', 80, 1230);
+  ctx.fillText('Estantes que se encontram.', 80, 1230);
   ctx.fillStyle = '#567451'; ctx.font = '500 26px "Geist Mono", monospace';
   ctx.fillText('coale.com.br', 80, 1280);
 }

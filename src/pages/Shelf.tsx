@@ -1,132 +1,72 @@
-import { useState } from 'react';
-import type { BookInput } from '../lib/api';
-import { guessBook, sleep } from '../lib/books';
-import { Header } from '../components/ui';
-import { Review, type Candidate } from './Import';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { recognizeShelf, SourcesDown } from '../lib/shelfPhoto';
+import { Header, toast } from '../components/ui';
+import { Dropzone, FileCard, Progress, SkeletonRows } from '../components/Dropzone';
+import { Review, type Candidate, type Job } from './Import';
 
-// PROVA DE CONCEITO — foto de estante.
-// O reconhecimento de texto roda no próprio aparelho (Tesseract.js); a foto não é
-// enviada a nenhum servidor. Cada trecho lido vira uma busca na Open Library e o
-// resultado é só uma SUGESTÃO: nada entra na biblioteca sem confirmação, e o padrão
-// é "Tenho" — estar na estante não quer dizer que foi lido.
-
-const MAX_SIDE = 1800;
-const MAX_QUERIES = 20;
-
-function draw(img: HTMLImageElement, turns: 0 | 1 | 3): HTMLCanvasElement {
-  const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
-  const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
-  const canvas = document.createElement('canvas');
-  canvas.width = turns ? h : w;
-  canvas.height = turns ? w : h;
-  const ctx = canvas.getContext('2d')!;
-  ctx.translate(canvas.width / 2, canvas.height / 2);
-  ctx.rotate((turns * Math.PI) / 2);
-  ctx.drawImage(img, -w / 2, -h / 2, w, h);
-  return canvas;
-}
-
-/** Linhas com cara de título/autor: letras de verdade, ao menos duas palavras. */
-export function usefulLines(text: string): string[] {
-  const seen = new Set<string>();
-  return text.split('\n')
-    .map((l) => l.replace(/[^\p{L}\p{N}' -]+/gu, ' ').replace(/\s+/g, ' ').trim())
-    .filter((l) => {
-      const words = l.split(' ').filter((w) => /^\p{L}{3,}$/u.test(w));
-      const letters = (l.match(/\p{L}/gu) ?? []).length;
-      const key = l.toLowerCase();
-      if (words.length < 2 || l.length < 8 || l.length > 80 || letters / l.length < 0.7 || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-}
-
-const words = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
-const shares = (a: string, b: string) => { const set = new Set(words(a)); return words(b).some((w) => set.has(w)); };
-const titleMatches = (b: BookInput, text: string) => shares(`${b.title} ${b.edition_title ?? ''}`, text);
-const authorMatches = (b: BookInput, text: string) => shares(b.authors, text);
+// Foto de estante. O texto é lido no próprio aparelho (lib/shelfPhoto.ts); a foto não é enviada
+// a nenhum servidor. Nada entra na biblioteca sem confirmação, e o padrão é "Tenho" — estar na
+// estante não quer dizer que foi lido.
 
 export default function Shelf() {
-  const [status, setStatus] = useState('');
+  const navigate = useNavigate();
+  const [file, setFile] = useState<File | null>(null);
+  const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState('');
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
   const [read, setRead] = useState<string[]>([]);
+  const ctl = useRef<AbortController | null>(null);
+  useEffect(() => () => ctl.current?.abort(), []);
 
   async function run(file: File) {
+    const mine = (ctl.current = new AbortController());
     setError(''); setCandidates(null);
     try {
-      setStatus('Preparando o leitor de texto (na primeira vez, baixa cerca de 15 MB)…');
-      const img = new Image();
-      img.src = URL.createObjectURL(file);
-      await img.decode();
-      const { createWorker } = await import('tesseract.js');
-      const worker = await createWorker(['por', 'eng']);
-      // Lombadas costumam estar de lado: lê a foto como veio e girada nos dois sentidos.
-      let text = '';
-      for (const [i, turns] of ([0, 1, 3] as const).entries()) {
-        setStatus(`Lendo as lombadas… passo ${i + 1} de 3`);
-        text += '\n' + (await worker.recognize(draw(img, turns))).data.text;
-      }
-      await worker.terminate();
-      URL.revokeObjectURL(img.src);
-
-      const lines = usefulLines(text).slice(0, MAX_QUERIES);
-      setRead(lines);
-      // Numa lombada, título e autor costumam sair em linhas vizinhas. Tenta primeiro as duas
-      // juntas; só aceita um palpite se o TÍTULO encontrado tiver a ver com o texto lido —
-      // uma linha só com o nome do autor não vira sugestão de um livro qualquer dele.
-      const out: Candidate[] = [];
-      const works = new Set<string>();
-      const accept = (found: BookInput | null, typed: string) => {
-        if (!found?.ol_work_key || works.has(found.ol_work_key)) return;
-        works.add(found.ol_work_key);
-        out.push({ typed, found, fallback: null, patch: {}, include: false });
-      };
-      for (let i = 0; i < lines.length; i++) {
-        setStatus(`Procurando os livros… ${i + 1} de ${lines.length}`);
-        const line = lines[i], next = lines[i + 1];
-        if (next) {
-          const both = await guessBook(`${line} ${next}`).catch(() => null);
-          await sleep(1000);
-          if (both && titleMatches(both, line) !== titleMatches(both, next) && authorMatches(both, titleMatches(both, line) ? next : line)) {
-            accept(both, `${line} · ${next}`);
-            i++;
-            continue;
-          }
-        }
-        const alone = await guessBook(line).catch(() => null);
-        await sleep(1000);
-        if (alone && titleMatches(alone, line)) accept(alone, line);
-      }
-      setCandidates(out);
-    } catch {
-      setError('Não foi possível ler essa foto. Tente outra, mais próxima e bem iluminada.');
+      const { books, read } = await recognizeShelf(file, (j) => { if (!mine.signal.aborted) setJob(j); }, mine.signal);
+      setRead(read);
+      // Título e autor conferem com a lombada: já vem marcado. Só o título: fica para a pessoa conferir.
+      setCandidates(books.map(({ book, typed, level }) => ({ typed, found: book, fallback: null, patch: {}, include: level === 'sure', guess: level !== 'sure' })));
+    } catch (e) {
+      if (mine.signal.aborted) return;
+      setError(e instanceof SourcesDown
+        ? 'Li as lombadas, mas os catálogos de livros não responderam. Tente de novo em alguns minutos.'
+        : 'Não foi possível ler essa foto. Tente outra, mais próxima e bem iluminada.');
+      toast('A leitura da foto não terminou');
     } finally {
-      setStatus('');
+      if (ctl.current === mine) setJob(null);
     }
   }
+  const cancel = () => { ctl.current?.abort(); setJob(null); };
+  const reset = () => { cancel(); setFile(null); setCandidates(null); setError(''); };
+  const choose = (f: File) => {
+    if (!f.type.startsWith('image/')) return setError('Escolha um arquivo de imagem.');
+    setError(''); setCandidates(null); setFile(f);
+  };
+  const found = candidates && candidates.length > 0;
 
   return (
     <>
-      <Header back title="Foto da estante" />
-      {status ? <p className="muted center pad" role="status">{status}</p> : candidates ? (
-        candidates.length === 0 ? (
-          <div className="pad stack">
-            <p>Não consegui reconhecer livros nessa foto{read.length ? `, embora tenha lido ${read.length} trechos de texto` : ''}.</p>
-            <p className="muted">Funciona melhor com poucas lombadas por foto, de perto, com letras grandes e boa luz.</p>
-            <button className="btn" onClick={() => setCandidates(null)}>Tentar outra foto</button>
-          </div>
-        ) : (
-          <Review candidates={candidates} defaultMark="owned"
-            note="São palpites a partir do texto lido na foto. Marque apenas os livros que estão certos." />
-        )
+      <Header back onBack={() => (file ? reset() : navigate(-1))} title={found ? 'Confira os livros' : 'Foto da estante'} />
+      {found ? (
+        <Review candidates={candidates} defaultMark="owned" onRestart={reset}
+          note="Sugestões a partir do texto das lombadas. Confira antes de adicionar." />
       ) : (
-        <div className="pad stack">
-          <p><strong>Experimental.</strong> Fotografe um trecho da estante de perto. O texto das lombadas é lido no seu próprio aparelho e você confirma livro por livro antes de adicionar.</p>
-          <input type="file" accept="image/*" aria-label="Foto da estante"
-            onChange={(e) => e.target.files?.[0] && run(e.target.files[0])} />
-          {error && <p className="error">{error}</p>}
-          <p className="muted small">A foto não sai do aparelho. Só os trechos de texto reconhecidos são usados para procurar os livros.</p>
+        <div className="importstep">
+          {!file ? (
+            <Dropzone accept="image/*" icon="image" camera title="Fotografe as lombadas dos livros de perto." hint="Arraste a foto para cá ou escolha uma." onFile={choose} />
+          ) : (
+            <FileCard file={file} image onClear={reset} busy={!!job}>{(file.size / 1048576).toFixed(1).replace('.', ',')} MB</FileCard>
+          )}
+          {error && <p className="error" role="alert">{error}</p>}
+          {file && job && <><Progress {...job} onCancel={cancel} /><SkeletonRows count={3} /></>}
+          {file && !job && candidates && candidates.length === 0 && (
+            <p className="notice">Não reconheci livros nessa foto{read.length ? `, embora tenha lido ${read.length} trechos de texto` : ''}. Funciona melhor com poucas lombadas, de perto e com boa luz.</p>
+          )}
+          {file && !job && (
+            <button className="btn primary block" onClick={() => run(file)}>{candidates || error ? 'Tentar de novo' : 'Reconhecer os livros'}</button>
+          )}
+          <p className="fine"><b>Experimental.</b> A foto não sai do seu aparelho: só o texto lido nas lombadas é usado para procurar os livros.</p>
         </div>
       )}
     </>
