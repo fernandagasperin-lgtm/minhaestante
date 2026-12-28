@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { recognizeShelf, SourcesDown } from '../lib/shelfPhoto';
+import { recognizeShelf, SourcesDown, ReaderDown } from '../lib/shelfPhoto';
 import { Header, toast } from '../components/ui';
 import { Dropzone, FileCard, Progress, SkeletonRows } from '../components/Dropzone';
 import { Review, type Candidate, type Job } from './Import';
@@ -14,6 +14,7 @@ export default function Shelf() {
   const [file, setFile] = useState<File | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState('');
+  const [stale, setStale] = useState(false);
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
   const [read, setRead] = useState<string[]>([]);
   const ctl = useRef<AbortController | null>(null);
@@ -21,7 +22,7 @@ export default function Shelf() {
 
   async function run(file: File) {
     const mine = (ctl.current = new AbortController());
-    setError(''); setCandidates(null);
+    setError(''); setStale(false); setCandidates(null);
     try {
       const { books, read } = await recognizeShelf(file, (j) => { if (!mine.signal.aborted) setJob(j); }, mine.signal);
       setRead(read);
@@ -29,7 +30,10 @@ export default function Shelf() {
       setCandidates(books.map(({ book, typed, level }) => ({ typed, found: book, fallback: null, patch: {}, include: level === 'sure', guess: level !== 'sure' })));
     } catch (e) {
       if (mine.signal.aborted) return;
-      setError(e instanceof SourcesDown
+      setStale(e instanceof ReaderDown);
+      setError(e instanceof ReaderDown
+        ? 'O leitor de fotos não carregou; o problema não é a sua foto. Verifique a conexão, recarregue a página e tente de novo.'
+        : e instanceof SourcesDown
         ? 'Li as lombadas, mas os catálogos de livros não responderam. Tente de novo em alguns minutos.'
         : 'Não foi possível ler essa foto. Tente outra, mais próxima e bem iluminada.');
       toast('A leitura da foto não terminou');
@@ -38,7 +42,7 @@ export default function Shelf() {
     }
   }
   const cancel = () => { ctl.current?.abort(); setJob(null); };
-  const reset = () => { cancel(); setFile(null); setCandidates(null); setError(''); };
+  const reset = () => { cancel(); setFile(null); setCandidates(null); setError(''); setStale(false); };
   const choose = (f: File) => {
     if (!f.type.startsWith('image/')) return setError('Escolha um arquivo de imagem.');
     setError(''); setCandidates(null); setFile(f);
@@ -64,7 +68,7 @@ export default function Shelf() {
             <p className="notice">Não reconheci livros nessa foto{read.length ? `, embora tenha lido ${read.length} trechos de texto` : ''}. Funciona melhor com poucas lombadas, de perto e com boa luz.</p>
           )}
           {file && !job && (
-            <button className="btn primary block" onClick={() => run(file)}>{candidates || error ? 'Tentar de novo' : 'Reconhecer os livros'}</button>
+            <button className="btn primary block" onClick={() => (stale ? location.reload() : run(file))}>{stale ? 'Recarregar a página' : candidates || error ? 'Tentar de novo' : 'Reconhecer os livros'}</button>
           )}
           <p className="fine"><b>Experimental.</b> A foto não sai do seu aparelho: só o texto lido nas lombadas é usado para procurar os livros.</p>
         </div>

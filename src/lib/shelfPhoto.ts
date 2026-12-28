@@ -4,6 +4,9 @@ import type { BookInput } from './api';
 import { displayTitle, fromGoogleBooks, fromLibrary, fromWikidata } from './books';
 import { neighbours, pick, pieces, searchable, spines, spineText, type Judged, type Line, type Pixels } from './spines';
 import type { ToPage, ToWorker } from './shelf.worker';
+import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
+import detUrl from '../ocr/achar.onnx?url';
+import recUrl from '../ocr/ler.onnx?url';
 
 const MAX_SIDE = 3200;   // além disso só gasta memória do celular
 const DETECT_SIDE = 2240; // tamanho em que as faixas de texto são procuradas
@@ -15,6 +18,36 @@ export type Step = { label: string; done?: number; total?: number };
 export type ShelfResult = { books: Judged<BookInput>[]; read: string[] };
 /** As fontes de livros não responderam: diferente de "não havia livro reconhecível". */
 export class SourcesDown extends Error {}
+/** O leitor não carregou (sem conexão, ou a página aberta é de antes de uma atualização): a foto não tem culpa. */
+export class ReaderDown extends Error {}
+
+const READER_BYTES = 24.7e6; // os três arquivos abertos
+const READER_MB = 13;        // o que de fato passa pela rede, comprimido
+
+/** Baixa o leitor uma vez, para todos os processos. Depois da primeira vez, vem do que ficou guardado. */
+async function download(say: (s: Step) => void, signal: AbortSignal) {
+  const start = performance.now();
+  let got = 0;
+  const get = async (url: string) => {
+    const res = await fetch(url, { signal });
+    if (!res.ok || !res.body) throw new Error(`${res.status}`);
+    const parts: Uint8Array<ArrayBuffer>[] = [];
+    const reader = res.body.getReader();
+    for (let r = await reader.read(); !r.done; r = await reader.read()) {
+      parts.push(r.value);
+      got += r.value.length;
+      if (performance.now() - start > 500) say({ label: 'Baixando o leitor, em MB (só na primeira vez)', done: Math.min(READER_MB, Math.round((got / READER_BYTES) * READER_MB)), total: READER_MB });
+    }
+    return new Blob(parts).arrayBuffer();
+  };
+  try {
+    const [wasm, det, rec] = await Promise.all([wasmUrl, detUrl, recUrl].map(get));
+    return { wasm, det, rec };
+  } catch (e) {
+    signal.throwIfAborted();
+    throw new ReaderDown(String(e));
+  }
+}
 
 async function pixels(file: File): Promise<Pixels> {
   const img = new Image();
@@ -35,13 +68,15 @@ async function pixels(file: File): Promise<Pixels> {
 
 /** Vários leitores em paralelo: num só, uma estante cheia levaria minutos. */
 async function readLines(img: Pixels, say: (s: Step) => void, signal: AbortSignal): Promise<Line[]> {
+  const { wasm, det, rec } = await download(say, signal);
+  say({ label: 'Preparando o leitor' });
   const crew: Worker[] = [];
   const hire = () => { const w = new Worker(new URL('./shelf.worker.ts', import.meta.url), { type: 'module' }); crew.push(w); return w; };
   let quit = () => {};
   const aborted = new Promise<never>((_, reject) => { quit = () => reject(signal.reason); signal.addEventListener('abort', quit); });
   aborted.catch(() => {});
   const ask = (w: Worker, m: ToWorker) => Promise.race([aborted, new Promise<ToPage>((resolve, reject) => {
-    w.onerror = (e) => reject(new Error(e.message || 'O leitor não carregou.'));
+    w.onerror = (e) => reject(e.message ? new Error(e.message) : new ReaderDown('processo'));
     w.onmessage = ({ data }: MessageEvent<ToPage>) => ('error' in data ? reject(new Error(data.error)) : resolve(data));
     w.postMessage(m);
   })]);
@@ -49,10 +84,10 @@ async function readLines(img: Pixels, say: (s: Step) => void, signal: AbortSigna
     const cores = navigator.hardwareConcurrency || 4;
     const phone = window.matchMedia('(pointer: coarse)').matches; // no celular, a memória é o limite
     const readers = Array.from({ length: Math.max(1, Math.min(phone ? 3 : 6, cores - 1)) }, hire);
-    const ready = Promise.all(readers.map((w) => ask(w, { img })));
+    const ready = Promise.all(readers.map((w) => ask(w, { img, wasm, model: rec })));
     ready.catch(() => {});
     const scout = hire();
-    const found = await ask(scout, { img, side: DETECT_SIDE });
+    const found = await ask(scout, { img, wasm, model: det, side: DETECT_SIDE });
     scout.terminate();
     const boxes = 'boxes' in found ? found.boxes : [];
     await ready;
@@ -74,7 +109,7 @@ async function readLines(img: Pixels, say: (s: Step) => void, signal: AbortSigna
 }
 
 export async function recognizeShelf(file: File, say: (s: Step) => void, signal: AbortSignal): Promise<ShelfResult> {
-  say({ label: 'Preparando o leitor (na primeira vez, baixa cerca de 15 MB)' });
+  say({ label: 'Preparando o leitor' });
   const img = await pixels(file);
   signal.throwIfAborted();
   const all = spines(await readLines(img, say, signal));
